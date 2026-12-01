@@ -8,11 +8,13 @@ material från något parti.
 Allt är egen kod och grafik ritad på canvas, med syntetiserade ljud. Bakgrundsmusiken är Internationalen
 (Degeyters melodi från 1888, fri från upphovsrätt) spelad som chiptune. Inga beroenden och inget byggsteg.
 
-### Egna ljudklipp
+### Egna ljudklipp och bilder
 
 Vill du ha riktiga ljudklipp när man träffar Vänsterpartiets mål eller Centerns hål kan du lägga dem i
 `sounds/vansterpartiet.mp3` och `sounds/centerpartiet.mp3` (även `.m4a`, `.ogg` och `.wav` fungerar).
-Finns filerna spelas de i stället för syntljuden. Använd bara klipp du har rätt att publicera.
+Finns filerna spelas de i stället för syntljuden. På samma sätt ersätter `sounds/internationalen.mp3` chiptune-musiken,
+och ett porträtt i `images/magdalena.webp` (eller `.jpg`/`.png`) visas mitt på bordet och stort när regeringen bildas.
+Använd bara filer du har rätt att publicera.
 
 ## Spela
 

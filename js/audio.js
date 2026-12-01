@@ -16,7 +16,7 @@ export function initAudio() {
   musicGain.gain.value = audio.musicOn ? 0.32 : 0;
   musicGain.connect(master);
   // Egna ljudklipp (valfria): lägg filerna i sounds/ så används de i stället för syntljuden.
-  for (const name of ['vansterpartiet', 'centerpartiet']) loadSample(name);
+  for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
 }
 
 async function loadSample(name) {
@@ -144,9 +144,17 @@ const EVENTS = (() => {
   return ev;
 })();
 
+let musicSrc = null;
 export const music = {
   start() {
-    if (!ctx || musicTimer) return;
+    if (!ctx || musicTimer || musicSrc) return;
+    // Egen inspelning i sounds/internationalen.* används i stället för chiptune om den finns.
+    if (samples.internationalen) {
+      musicSrc = ctx.createBufferSource();
+      musicSrc.buffer = samples.internationalen; musicSrc.loop = true;
+      musicSrc.connect(musicGain); musicSrc.start();
+      return;
+    }
     loopLen = EVENTS.total * BEAT;
     musicT0 = ctx.currentTime + 0.3; nextIdx = 0;
     musicTimer = setInterval(() => {
@@ -161,5 +169,8 @@ export const music = {
       }
     }, 100);
   },
-  stop() { clearInterval(musicTimer); musicTimer = null; },
+  stop() {
+    clearInterval(musicTimer); musicTimer = null;
+    if (musicSrc) { try { musicSrc.stop(); } catch { /* redan stoppad */ } musicSrc = null; }
+  },
 };

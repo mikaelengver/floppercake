@@ -35,6 +35,16 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.bg = document.createElement('canvas');
     this.resize();
+    // Valfritt porträtt: images/magdalena.(webp|jpg|png). Saknas filen ritas rosen.
+    this.portrait = null;
+    const tryLoad = (exts) => {
+      if (!exts.length) return;
+      const img = new Image();
+      img.onload = () => { this.portrait = img; this.resize(); };
+      img.onerror = () => tryLoad(exts.slice(1));
+      img.src = 'images/magdalena.' + exts[0];
+    };
+    tryLoad(['webp', 'jpg', 'png']);
   }
 
   resize() {
@@ -78,7 +88,8 @@ export class Renderer {
     // skjutarbanan
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(LANE_X, 250, 460 - LANE_X, TH);
     // ros
-    drawRose(c, 222.5, 455, 1.15);
+    if (this.portrait) drawPortrait(c, this.portrait, 222.5, 462, 46, 'STATSMINISTERKANDIDAT');
+    else drawRose(c, 222.5, 455, 1.15);
     // texter
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,240,220,0.9)';
@@ -279,6 +290,10 @@ export class Renderer {
     }
     c.globalAlpha = 1;
 
+    if (this.portrait && g.flash.gov !== undefined && t - g.flash.gov < 3.5) {
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(20, 300, 440, 330);
+      drawPortrait(c, this.portrait, 222.5, 455, 110, 'STATSMINISTER ANDERSSON');
+    }
     if (g.tilted && blink(2)) {
       c.font = 'bold 72px Arial'; c.fillStyle = 'rgba(255,220,0,0.85)';
       c.strokeStyle = '#000'; c.lineWidth = 4;
@@ -338,6 +353,25 @@ Renderer.prototype.drawRamp = function (c, blink, recent) {
 };
 
 // ---------- Hjälpfunktioner för ritning ----------
+function drawPortrait(c, img, x, y, r, caption) {
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(x + 4, y + 5, r + 5, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#ffcc33'; c.beginPath(); c.arc(x, y, r + 5, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#e8112d'; c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
+  // beskär till kvadrat runt bildens övre mitt (där ansiktet brukar vara)
+  const side = Math.min(img.width, img.height);
+  const sx = (img.width - side) / 2, sy = Math.max(0, (img.height - side) * 0.2);
+  c.drawImage(img, sx, sy, side, side, x - r, y - r, r * 2, r * 2);
+  c.restore();
+  c.save();
+  c.font = `bold ${Math.max(8, Math.round(r / 5))}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const w = c.measureText(caption).width + 12, h = Math.max(12, r / 3.5);
+  c.fillStyle = '#e8112d'; c.fillRect(x - w / 2, y + r - h / 2, w, h);
+  c.fillStyle = '#fff'; c.fillText(caption, x, y + r + 1);
+  c.restore();
+}
+
 function lamp(c, x, y, r, color, on, label, ring) {
   c.save();
   if (on) { c.shadowColor = color; c.shadowBlur = 12; }

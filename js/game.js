@@ -360,6 +360,7 @@ export class Game {
   }
 
   formGovernment() {
+    this.flash.gov = this.time;
     this.governments++;
     sfx.fanfare();
     this.add(100000, 10000);
