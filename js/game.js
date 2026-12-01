@@ -220,7 +220,7 @@ export class Game {
   baudin(text) { this.flash.baudin = this.time; this.baudinText = text; }
 
   // En högerpolitiker glider in från höger med pratbubbla
-  rightSpeaker(who, text) { this.flash.right = this.time; this.rightWho = who; this.rightText = text; }
+  rightSpeaker(who, text) { this.flash.right = this.time; this.rightWho = who; this.rightText = text; sfx.politician(who); }
 
   addRight(n) {
     if (this.tilted || this.state !== 'playing') return;

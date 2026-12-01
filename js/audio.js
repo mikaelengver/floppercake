@@ -106,6 +106,14 @@ export const sfx = {
   betray() { [600, 500, 400, 300, 200].forEach((f, i) => tone(f, 0.15, 'sawtooth', 0.15, null, i * 0.12)); },
   skill() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.1, 'square', 0.15, null, i * 0.06)); },
   extra() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15, 'square', 0.18, null, i * 0.1)); },
+  // Signaturljud per partiledare
+  politician(who) {
+    if (who === 'kristersson') [392, 523, 659, 784].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.12, null, i * 0.09)); // pampig mässing
+    else if (who === 'busch') [262, 330, 392, 523].forEach((f) => tone(f, 0.9, 'sine', 0.1)); // orgelackord
+    else if (who === 'mohamsson') [660, 620, 660, 560].forEach((f, i) => tone(f, 0.14, 'triangle', 0.15, null, i * 0.13)); // tvekande
+    else if (who === 'thand-ringqvist') [880, 440, 880, 330].forEach((f, i) => tone(f, 0.12, 'square', 0.12, null, i * 0.1)); // vändning
+    else if (who === 'westerberg') [1200, 900].forEach((f, i) => tone(f, 0.35, 'square', 0.1, f * 0.7, i * 0.25)); // larmklocka
+  },
   elegant() { [1568, 1976, 2349].forEach((f, i) => tone(f, 0.25, 'sine', 0.18, null, i * 0.06)); },
   ramp() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.09, 'square', 0.15, null, i * 0.05)); },
   rampIn() { tone(220, 0.5, 'sawtooth', 0.12, 880); },
