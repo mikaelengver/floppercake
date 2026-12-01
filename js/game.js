@@ -207,6 +207,7 @@ export class Game {
   }
 
   startCake() {
+    this.flash.cake = this.time;
     this.cakeTimer = 20;
     sfx.cake();
     this.add(10000, 1000);

@@ -46,6 +46,7 @@ export class Renderer {
     load('mBody', 'images/magdalena-frilagd.png');
     load('bBody', 'images/baudin-frilagd.png');
     load('logo', 'images/S%20logga%20-%20Liggande%20Negativ.svg');
+    load('cake', 'images/sossetarta-rund.png');
   }
 
   resize() {
@@ -249,7 +250,7 @@ export class Renderer {
     c.fillText(g.cState === 0 ? 'STÖD?' : 'SVEK!', h.x, h.y + 24 + 22);
 
     // tårtbumprar
-    for (const b of g.bumpers) drawCake(c, b.x, b.y, b.r, recent('bumper' + b.idx, 0.12), g.cakeTimer > 0 && blink(6));
+    for (const b of g.bumpers) drawCake(c, b.x, b.y, b.r, recent('bumper' + b.idx, 0.12), g.cakeTimer > 0 && blink(6), this.img.cake);
 
     // slangbellornas gummi
     for (const sl of g.slings) {
@@ -302,6 +303,23 @@ export class Renderer {
       const k = Math.min(1, (t - g.flash.gov) / 0.4);
       c.fillStyle = `rgba(0,0,0,${0.5 * k})`; c.fillRect(20, 250, 405, 420);
       drawCutout(c, this.img.mBody, 222.5, 640, 330 * (0.6 + 0.4 * k), 'STATSMINISTER ANDERSSON');
+    }
+    // Tårtkalas: den riktiga sossetårtan snurrar fram
+    if (this.img.cake && g.flash.cake !== undefined && t - g.flash.cake < 2.6) {
+      const e = t - g.flash.cake;
+      const k = e < 0.4 ? e / 0.4 : e > 2.2 ? (2.6 - e) / 0.4 : 1;
+      const r = 115 * k;
+      c.save();
+      c.translate(222.5, 470); c.rotate((1 - k) * 3);
+      c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 25;
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, r + 6, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0;
+      c.drawImage(this.img.cake, -r, -r, r * 2, r * 2);
+      c.restore();
+      if (k > 0.9) {
+        c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#ffcc33';
+        c.strokeText('TÅRTKALAS!', 222.5, 338); c.fillText('TÅRTKALAS!', 222.5, 338);
+      }
     }
     // Baudin dyker upp nere till vänster vid sina händelser
     const govShowing = g.flash.gov !== undefined && t - g.flash.gov < 3.5;
@@ -458,7 +476,17 @@ function labelAlong(c, text, ax, ay, bx, by, off, color) {
   c.fillText(text, 0, 0); c.restore();
 }
 
-function drawCake(c, x, y, r, hit, party) {
+function drawCake(c, x, y, r, hit, party, img) {
+  if (img) {
+    c.save();
+    if (hit) { c.shadowColor = '#fff'; c.shadowBlur = 25; }
+    c.fillStyle = hit ? '#fff' : party ? '#ffcc33' : '#ff2d4a';
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.drawImage(img, x - r + 3.5, y - r + 3.5, (r - 3.5) * 2, (r - 3.5) * 2);
+    c.restore();
+    return;
+  }
   c.save();
   if (hit) { c.shadowColor = '#fff'; c.shadowBlur = 25; }
   // ring
