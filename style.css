@@ -8,7 +8,7 @@ html, body {
 body { display: flex; align-items: center; justify-content: center; }
 canvas { display: block; touch-action: none; }
 
-#mute {
+#mute, #music {
   position: fixed; top: 6px; right: 6px; z-index: 5;
   background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.2);
   border-radius: 8px; font-size: 18px; padding: 4px 8px; cursor: pointer;
@@ -49,3 +49,4 @@ kbd {
   background: #2a1014; border: 1px solid #6d2a33; border-radius: 4px; padding: 0 4px; font-size: 11px;
   font-family: inherit;
 }
+#music { right: 52px; min-width: 40px; }

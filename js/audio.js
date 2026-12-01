@@ -1,7 +1,8 @@
 // Syntetiserade ljudeffekter med WebAudio (inga ljudfiler behövs).
 
-let ctx = null, master = null;
-export const audio = { muted: false };
+let ctx = null, master = null, musicGain = null;
+export const audio = { muted: false, musicOn: true };
+const samples = {};
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -11,7 +12,36 @@ export function initAudio() {
   master = ctx.createGain();
   master.gain.value = 0.35;
   master.connect(ctx.destination);
+  musicGain = ctx.createGain();
+  musicGain.gain.value = audio.musicOn ? 0.32 : 0;
+  musicGain.connect(master);
+  // Egna ljudklipp (valfria): lägg filerna i sounds/ så används de i stället för syntljuden.
+  for (const name of ['vansterpartiet', 'centerpartiet']) loadSample(name);
 }
+
+async function loadSample(name) {
+  for (const ext of ['mp3', 'm4a', 'ogg', 'wav']) {
+    try {
+      const r = await fetch(`sounds/${name}.${ext}`);
+      if (!r.ok) continue;
+      samples[name] = await ctx.decodeAudioData(await r.arrayBuffer());
+      return;
+    } catch { /* filen finns inte eller går inte att avkoda */ }
+  }
+}
+
+// Spelar ett eget ljudklipp om det finns. Returnerar false om det saknas.
+export function playSample(name) {
+  const buf = samples[name];
+  if (!ctx || !buf) return false;
+  if (audio.muted) return true;
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(master); s.start();
+  return true;
+}
+
+export function setMusic(on) { audio.musicOn = on; if (musicGain) musicGain.gain.value = on ? 0.32 : 0; }
+
+export function suspendAudio(on) { if (!ctx) return; if (on) ctx.suspend(); else ctx.resume(); }
 
 export function setMuted(m) { audio.muted = m; if (master) master.gain.value = m ? 0 : 0.35; }
 
@@ -65,5 +95,71 @@ export const sfx = {
   betray() { [600, 500, 400, 300, 200].forEach((f, i) => tone(f, 0.15, 'sawtooth', 0.15, null, i * 0.12)); },
   skill() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.1, 'square', 0.15, null, i * 0.06)); },
   extra() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15, 'square', 0.18, null, i * 0.1)); },
+  ramp() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.09, 'square', 0.15, null, i * 0.05)); },
+  rampIn() { tone(220, 0.5, 'sawtooth', 0.12, 880); },
+  rockets() { for (let i = 0; i < 3; i++) { noise(0.25, 0.25, 2500, i * 0.12); tone(300, 0.25, 'sawtooth', 0.08, 1400, i * 0.12); } },
   start() { [262, 330, 392, 523].forEach((f, i) => tone(f, 0.14, 'square', 0.15, null, i * 0.1)); },
+};
+
+// ---------- Bakgrundsmusik: Internationalen som chiptune ----------
+// Melodin (Pierre Degeyter, 1888) är fri från upphovsrätt. Noterna är skrivna efter gehör i C-dur.
+const G4 = 67, C5 = 72, B4 = 71, D5 = 74, E4 = 64, A4 = 69, F4 = 65, D4 = 62, C4 = 60, B3 = 59, FS4 = 66;
+const PHRASE_A = [[G4, 1], [C5, 1.5], [B4, 0.5], [D5, 0.5], [C5, 0.5], [G4, 0.5], [E4, 0.5], [A4, 2], [F4, 2],
+  [D4, 1], [G4, 0.5], [F4, 0.5], [E4, 0.5], [D4, 0.5], [C4, 0.5], [B3, 0.5], [C4, 3]];
+const PHRASE_B = [[G4, 1], [C5, 1.5], [B4, 0.5], [D5, 0.5], [C5, 0.5], [G4, 0.5], [E4, 0.5], [A4, 2], [F4, 1], [A4, 1],
+  [D5, 1.5], [C5, 0.5], [B4, 0.5], [A4, 0.5], [G4, 0.5], [FS4, 0.5], [G4, 3]];
+const MELODY = [...PHRASE_A, ...PHRASE_B, ...PHRASE_A, [null, 1]];
+// basackord per takt (4 slag), takten börjar efter upptakten
+const BASS = [48, 53, 55, 48, 48, 53, 50, 43, 48, 53, 55, 48];
+const BEAT = 0.55;
+
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+let musicTimer = null, musicT0 = 0, nextIdx = 0, loopLen = 0;
+
+function musicTone(freq, t, dur, type, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.setValueAtTime(vol, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(musicGain);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+const EVENTS = (() => {
+  const ev = []; let t = 0;
+  for (const [n, d] of MELODY) { if (n) ev.push({ t, f: midi(n), d: d * BEAT * 0.95, type: 'square', v: 0.16 }); t += d; }
+  const total = t;
+  for (let bar = 0; bar * 4 + 1 < total; bar++) {
+    const root = BASS[bar % BASS.length];
+    for (let k = 0; k < 4; k++) {
+      const bt = 1 + bar * 4 + k;
+      if (bt >= total) break;
+      ev.push({ t: bt, f: midi(k % 2 ? root + 12 : root), d: BEAT * 0.8, type: 'triangle', v: 0.3 });
+    }
+  }
+  ev.sort((a, b) => a.t - b.t);
+  ev.total = total;
+  return ev;
+})();
+
+export const music = {
+  start() {
+    if (!ctx || musicTimer) return;
+    loopLen = EVENTS.total * BEAT;
+    musicT0 = ctx.currentTime + 0.3; nextIdx = 0;
+    musicTimer = setInterval(() => {
+      const horizon = ctx.currentTime + 0.4;
+      while (true) {
+        const e = EVENTS[nextIdx];
+        const t = musicT0 + e.t * BEAT;
+        if (t > horizon) break;
+        if (t >= ctx.currentTime - 0.05) musicTone(e.f, t, e.d, e.type, e.v);
+        nextIdx++;
+        if (nextIdx >= EVENTS.length) { nextIdx = 0; musicT0 += loopLen; }
+      }
+    }, 100);
+  },
+  stop() { clearInterval(musicTimer); musicTimer = null; },
 };

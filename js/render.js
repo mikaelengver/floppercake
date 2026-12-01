@@ -82,10 +82,10 @@ export class Renderer {
     // texter
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,240,220,0.9)';
-    c.font = 'bold 15px "Trebuchet MS", Arial, sans-serif';
-    c.fillText('REGERINGSBILDNINGEN', 222.5, 370);
+    c.font = 'bold 13px "Trebuchet MS", Arial, sans-serif';
+    c.fillText('REGERINGSBILDNINGEN', 270, 372);
     c.font = 'bold 30px "Trebuchet MS", Arial, sans-serif';
-    c.fillStyle = COL.gold; c.fillText('2026', 222.5, 395);
+    c.fillStyle = COL.gold; c.fillText('2026', 270, 397);
     c.font = 'bold 10px Arial, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.75)';
     c.fillText('RIKSDAGEN  ' + MAJORITY + ' MANDAT FÖR MAJORITET', 222.5, 628);
     // etiketter längs fällmålen
@@ -110,7 +110,7 @@ export class Renderer {
     c.lineCap = 'round'; c.lineJoin = 'round';
     for (const s of g.walls) {
       if (!s.draw || s.tag === 'vtarget' || s.tag === 'sdtarget' || s.tag === 'slingL' || s.tag === 'slingR') continue;
-      c.strokeStyle = s.tag === 'arch' ? '#e8e8ee' : '#c9c9d4';
+      c.strokeStyle = s.tag === 'arch' ? '#e8e8ee' : s.tag === 'blocker' ? '#ff2d4a' : '#c9c9d4';
       c.lineWidth = Math.max(3, s.r * 2 + 1);
       c.beginPath(); c.moveTo(s.ax, s.ay); c.lineTo(s.bx, s.by); c.stroke();
     }
@@ -241,6 +241,8 @@ export class Renderer {
     // stolpar
     for (const p of g.posts) { c.fillStyle = '#ff2d4a'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
 
+    this.drawRamp(c, blink, recent);
+
     // skjutare
     const pull = g.plunger.pull * 26;
     c.fillStyle = '#888'; c.fillRect(436, PLUNGER_Y + pull, 12, 30);
@@ -261,11 +263,12 @@ export class Renderer {
         c.fillStyle = `rgba(255,255,255,${0.04 * i})`;
         c.beginPath(); c.arc(x, y, b.r * 0.8, 0, Math.PI * 2); c.fill();
       }
+      const br = b.ramp ? b.r * 1.25 : b.r, sh = b.ramp ? 9 : 3;
       c.fillStyle = 'rgba(0,0,0,0.35)';
-      c.beginPath(); c.arc(b.x + 3, b.y + 4, b.r, 0, Math.PI * 2); c.fill();
-      const bg = c.createRadialGradient(b.x - 3, b.y - 4, 1, b.x, b.y, b.r);
+      c.beginPath(); c.arc(b.x + sh, b.y + sh + 1, br, 0, Math.PI * 2); c.fill();
+      const bg = c.createRadialGradient(b.x - 3, b.y - 4, 1, b.x, b.y, br);
       bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, '#d8dbe3'); bg.addColorStop(1, '#5d6270');
-      c.fillStyle = bg; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = bg; c.beginPath(); c.arc(b.x, b.y, br, 0, Math.PI * 2); c.fill();
     }
 
     // poängpopups
@@ -283,6 +286,56 @@ export class Renderer {
     }
   }
 }
+
+Renderer.prototype.drawRamp = function (c, blink, recent) {
+  const g = this.game, r = g.ramp, p = r.path;
+  const line = (w, col) => {
+    c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]);
+    c.stroke();
+  };
+  // skugga, bana och räcken
+  c.save(); c.translate(6, 8); line(28, 'rgba(0,0,0,0.12)'); c.restore();
+  line(28, recent('ramp', 0.5) ? 'rgba(255,220,120,0.35)' : 'rgba(255,255,255,0.13)');
+  // två räcken längs banans kanter
+  for (const side of [-13, 13]) {
+    c.strokeStyle = 'rgba(235,240,255,0.9)'; c.lineWidth = 2.5;
+    c.beginPath();
+    for (let i = 0; i < p.length; i++) {
+      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+      const x = p[i][0] + nx * side, y = p[i][1] + ny * side;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  // mynning
+  const m = r.mouth;
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.beginPath(); c.moveTo(m.x0, m.y1); c.lineTo(m.x1, m.y1); c.lineTo(m.x1 - 6, m.y1 + 8); c.lineTo(m.x0 + 6, m.y1 + 8); c.closePath(); c.fill();
+  // pil och lampor 1-2-3
+  const ax = (m.x0 + m.x1) / 2;
+  c.fillStyle = blink(3) ? '#ffcc33' : '#7a5a00';
+  c.beginPath(); c.moveTo(ax, m.y1 + 14); c.lineTo(ax - 9, m.y1 + 28); c.lineTo(ax + 9, m.y1 + 28); c.closePath(); c.fill();
+  for (let i = 0; i < 3; i++) lamp(c, ax - 16 + i * 16, m.y1 + 40, 6, '#ffcc33', g.balls.length > 1 ? blink(6) : g.rampCount > i, String(i + 1));
+  c.font = 'bold 7px Arial'; c.fillStyle = '#fff'; c.textAlign = 'center';
+  c.fillText(g.balls.length > 1 ? 'JACKPOTT' : 'VALVAKA', ax, m.y1 + 55);
+  // Sveavägen 68: huset vid rampens topp
+  const hx = 84, hy = 138;
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(hx - 24 + 4, hy - 20 + 4, 48, 30);
+  c.fillStyle = '#e9e1d3'; c.fillRect(hx - 24, hy - 20, 48, 30);
+  c.fillStyle = '#c33'; c.fillRect(hx - 24, hy - 24, 48, 5);
+  c.fillStyle = '#3b4a66';
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) c.fillRect(hx - 21 + col * 7.5, hy - 16 + row * 8, 4.5, 5);
+  c.fillStyle = '#e8112d'; c.beginPath(); c.arc(hx + 18, hy - 30, 5, 0, Math.PI * 2); c.fill();
+  c.font = 'bold 8px Arial'; c.fillStyle = '#fff'; c.textAlign = 'center';
+  c.strokeStyle = '#000'; c.lineWidth = 3;
+  c.strokeText('SVEAVÄGEN 68', hx, hy + 20); c.fillText('SVEAVÄGEN 68', hx, hy + 20);
+  c.restore();
+};
 
 // ---------- Hjälpfunktioner för ritning ----------
 function lamp(c, x, y, r, color, on, label, ring) {

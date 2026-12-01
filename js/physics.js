@@ -1,8 +1,8 @@
 // Enkel 2D-fysik för flipperbordet: kula mot segment (kapslar), cirklar och flippers.
 
-export const GRAVITY = 1500; // enheter/s² längs bordets lutning
+export const GRAVITY = 850; // enheter/s² längs bordets lutning
 export const BALL_R = 10;
-const MAX_V = 3200;
+const MAX_V = 2100;
 
 let ballIds = 0;
 export function makeBall(x, y) {
@@ -58,7 +58,7 @@ export class Flipper {
   }
   update(dt) {
     const target = this.pressed ? this.upA : this.restA;
-    const speed = this.pressed ? 32 : 20;
+    const speed = this.pressed ? 21 : 14;
     const diff = target - this.a;
     const step = speed * dt;
     if (Math.abs(diff) <= step) { this.w = diff / dt; this.a = target; }

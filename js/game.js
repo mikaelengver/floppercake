@@ -4,7 +4,7 @@ import {
   collideSeg, collideCircle, collideFlipper, collideBalls, integrate,
 } from './physics.js';
 import { Dmd } from './dmd.js';
-import { sfx } from './audio.js';
+import { sfx, playSample, music } from './audio.js';
 
 export const TW = 480, TH = 900;           // bordets storlek i världsenheter
 export const LANE_X = 425;                  // skjutarbanans innervägg
@@ -48,13 +48,16 @@ export class Game {
     W(seg(LANE_X, 266, LANE_X, 920, { r: 2, e: 0.3, tag: 'lanewall' }));
     W(seg(LANE_X, 266, 460, 238, { r: 2, e: 0.3, oneWay: [-0.58, -0.81], tag: 'gate', draw: false }));
     // Ut-/inbanor
-    W(polyline([[55, 628], [55, 745], [130, 797]], { r: 3, e: 0.3, tag: 'guide' }));
-    W(polyline([[mirror(55), 628], [mirror(55), 745], [mirror(130), 797]], { r: 3, e: 0.3, tag: 'guide' }));
+    W(polyline([[55, 628], [55, 745], [138, 790]], { r: 3, e: 0.3, tag: 'guide' }));
+    W(polyline([[mirror(55), 628], [mirror(55), 745], [mirror(138), 790]], { r: 3, e: 0.3, tag: 'guide' }));
+    // Halva blockerare ovanför utbanorna ("Magdalenas skydd")
+    W(seg(20, 562, 40, 600, { r: 4, e: 0.45, tag: 'blocker' }));
+    W(seg(mirror(20), 562, mirror(40), 600, { r: 4, e: 0.45, tag: 'blocker' }));
     // Slangbellor
     const slingHit = (b, sp, kicked, s) => { if (kicked) this.onSling(s); };
     this.slings = [
-      seg(90, 642, 127, 748, { r: 3, e: 0.5, kick: 520, minKick: 60, onHit: slingHit, tag: 'slingL' }),
-      seg(mirror(90), 642, mirror(127), 748, { r: 3, e: 0.5, kick: 520, minKick: 60, onHit: slingHit, tag: 'slingR' }),
+      seg(90, 642, 127, 748, { r: 3, e: 0.5, kick: 330, minKick: 60, onHit: slingHit, tag: 'slingL' }),
+      seg(mirror(90), 642, mirror(127), 748, { r: 3, e: 0.5, kick: 330, minKick: 60, onHit: slingHit, tag: 'slingR' }),
     ];
     W(this.slings);
     W(polyline([[90, 642], [90, 728], [127, 748]], { r: 3, e: 0.3, tag: 'slingbody' }));
@@ -86,9 +89,9 @@ export class Game {
     // Tårtbumprar
     const bump = (b, sp, kicked, c) => this.onBumper(c);
     this.bumpers = [
-      circ(185, 215, 24, { e: 0.4, kick: 520, onHit: bump, tag: 'bumper' }),
-      circ(295, 215, 24, { e: 0.4, kick: 520, onHit: bump, tag: 'bumper' }),
-      circ(240, 296, 24, { e: 0.4, kick: 520, onHit: bump, tag: 'bumper' }),
+      circ(185, 215, 24, { e: 0.4, kick: 330, onHit: bump, tag: 'bumper' }),
+      circ(295, 215, 24, { e: 0.4, kick: 330, onHit: bump, tag: 'bumper' }),
+      circ(240, 296, 24, { e: 0.4, kick: 330, onHit: bump, tag: 'bumper' }),
     ];
     this.bumpers.forEach((b, i) => (b.idx = i));
     // Gummistolpar
@@ -103,6 +106,13 @@ export class Game {
 
     // Centerpartiets hål (kickout)
     this.hole = { x: 80, y: 252, r: 13 };
+
+    // Rampen till Sveavägen 68 (upphöjd bana som ritas ovanpå bordet)
+    const path = [[151, 382], [149, 310], [143, 240], [126, 190], [100, 160], [70, 156], [48, 178], [38, 220],
+      [36, 330], [37, 450], [42, 530], [56, 590], [68, 630], [72, 655]];
+    const lens = [0];
+    for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+    this.ramp = { mouth: { x0: 130, x1: 172, y0: 366, y1: 398 }, path, lens, len: lens[lens.length - 1], speed: 620 };
 
     // Sensorer
     this.sensors = [];
@@ -145,6 +155,7 @@ export class Game {
     this.skillLane = Math.floor(Math.random() * 3);
     this.skillUntil = 0;
     this.multiball = false;
+    this.rampCount = 0;
   }
 
   startGame() {
@@ -152,6 +163,7 @@ export class Game {
     this.state = 'playing';
     this.dmd.clear();
     sfx.start();
+    music.start();
     this.dmd.show('VALVAKAN 2026', 'MAGDALENA ANDERSSON MOT ROSENBAD', 3.2, { prio: 2 });
     this.dmd.show('HÅLL OCH SLÄPP', 'FÖR ATT SKJUTA IN BOLLEN', 2.5);
     this.newBall();
@@ -236,7 +248,7 @@ export class Game {
   onOutlane(side, b) {
     if (side === 0 && this.kickback && !this.tilted) {
       this.kickback = false;
-      b.vx = 30; b.vy = -1750;
+      b.vx = 20; b.vy = -1250;
       sfx.eject();
       this.flash.kickback = this.time;
       this.dmd.show('BAUDIN RÄDDAR!', 'BOLLEN TILLBAKA IN', 2, { prio: 3 });
@@ -250,7 +262,7 @@ export class Game {
     if (t.down || speed < 70 || this.tilted) return;
     t.down = true; t.active = false;
     this.flash['v' + i] = this.time;
-    sfx.drop();
+    if (!playSample('vansterpartiet')) sfx.rockets(); else sfx.drop();
     this.add(750, 100);
     this.popup(t.ax + 20, (t.ay + t.by) / 2, 'V', '#ff6b6b');
     if (this.vTargets.every((v) => v.down)) {
@@ -262,8 +274,7 @@ export class Game {
       this.dmd.show('BAUDIN REDO', 'KICKBACK TÄND', 1.8);
       this.vResetTimer = 1.5;
     } else {
-      const msgs = ['V KRÄVER MER', 'V HOTAR RÖSTA NEJ', 'V VILL VARA MED'];
-      this.dmd.show('VÄNSTERPARTIET', msgs[i], 1.4);
+      this.dmd.show('Å VI HAR SKJUTIT', 'RAKETER...', 1.6, { prio: 2 });
     }
   }
 
@@ -289,18 +300,52 @@ export class Game {
     }
   }
 
-  startMultiball() {
-    if (this.balls.length >= 3) return;
+  startMultiball(n = 1) {
+    const add = Math.min(n, 3 - this.balls.length - this.pendingLaunch);
+    if (add <= 0) return;
     this.multiball = true;
-    this.pendingLaunch += 1;
+    this.pendingLaunch += add;
     this.ballSave = Math.max(this.ballSave, 8);
+  }
+
+  rampPos(s) {
+    const r = this.ramp;
+    let i = 1;
+    while (i < r.lens.length - 1 && r.lens[i] < s) i++;
+    const t = Math.min(1, (s - r.lens[i - 1]) / (r.lens[i] - r.lens[i - 1]));
+    const a = r.path[i - 1], b = r.path[i];
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  onRampMade() {
+    if (this.tilted) return;
+    sfx.ramp();
+    this.flash.ramp = this.time;
+    this.add(5000, 500);
+    this.addMandates(4);
+    if (this.balls.length > 1) {
+      this.add(50000, 2000);
+      this.dmd.show('JACKPOT!', 'SVEAVÄGEN 68 JUBLAR', 2.2, { prio: 4, flash: true });
+      return;
+    }
+    this.rampCount++;
+    if (this.rampCount >= 3) {
+      this.rampCount = 0;
+      sfx.fanfare();
+      this.dmd.show('VALVAKA PÅ', 'SVEAVÄGEN 68!', 2.2, { prio: 4, flash: true });
+      this.dmd.show('MULTIBALL!', 'RAMPEN GER JACKPOT', 2.5, { prio: 3 });
+      this.startMultiball(2);
+    } else {
+      this.dmd.show('SVEAVÄGEN 68', 'PARTILEDNINGEN ' + this.rampCount + '/3  +4 MANDAT', 2, { prio: 2 });
+    }
   }
 
   captureHole(b) {
     b.captured = 1.8;
     b.x = this.hole.x; b.y = this.hole.y; b.vx = 0; b.vy = 0;
-    sfx.hole();
+    if (!playSample('centerpartiet')) sfx.hole();
     this.flash.hole = this.time;
+    this.dmd.show('ANNIE LÖÖF:', 'FÖRSTA TORSDAN I MARS', 1.6, { prio: 3 });
     this.add(2500, 250);
     if (this.cState === 0) {
       this.dmd.show('CENTERN LOVAR', 'STÖD! +18 MANDAT', 1.7, { prio: 3 });
@@ -334,7 +379,7 @@ export class Game {
   // ---------- Knuff och TILT ----------
   nudge(dx, dy, strength = 1) {
     if (this.state !== 'playing') return;
-    const k = 230 * Math.min(strength, 2);
+    const k = 170 * Math.min(strength, 2);
     for (const b of this.balls) {
       if (b.captured > 0 || b.onPlunger) continue;
       b.vx += dx * k; b.vy += dy * k;
@@ -391,7 +436,7 @@ export class Game {
     this.plunger.charging = false;
     const c = this.plunger.charge;
     this.plunger.charge = 0;
-    this.launch(900 + c * 1700, c);
+    this.launch(750 + c * 1100, c);
   }
 
   launch(power, c = 1) {
@@ -421,8 +466,8 @@ export class Game {
     }
 
     this.tilt = Math.max(0, this.tilt - dt * 0.55);
-    for (const c of this.bumpers) c.kick = this.tilted ? 0 : 520;
-    for (const sl of this.slings) sl.kick = this.tilted ? 0 : 520;
+    for (const c of this.bumpers) c.kick = this.tilted ? 0 : 330;
+    for (const sl of this.slings) sl.kick = this.tilted ? 0 : 330;
     if (this.cakeTimer > 0) {
       this.cakeTimer -= dt;
       if (this.cakeTimer <= 0) { this.bumperHits = 0; this.dmd.show('TÅRTAN ÄR SLUT', 'VALRESULTATET DRÖJER...', 2.2); }
@@ -449,7 +494,7 @@ export class Game {
         b.autoLaunch -= dt;
         if (b.autoLaunch <= 0) {
           delete b.autoLaunch;
-          b.onPlunger = false; b.vy = -(2200 + Math.random() * 300); b.launchedAt = this.time;
+          b.onPlunger = false; b.vy = -(1550 + Math.random() * 200); b.launchedAt = this.time;
           sfx.launch(1);
         }
       }
@@ -460,11 +505,29 @@ export class Game {
       for (const f of this.flippers) f.update(h);
       for (const b of this.balls) this.stepBall(b, h);
       for (let i = 0; i < this.balls.length; i++)
-        for (let j = i + 1; j < this.balls.length; j++) collideBalls(this.balls[i], this.balls[j]);
+        for (let j = i + 1; j < this.balls.length; j++)
+          if (!this.balls[i].ramp && !this.balls[j].ramp) collideBalls(this.balls[i], this.balls[j]);
     }
 
     // sensorer, hål, dränering
     for (const b of this.balls) {
+      if (b.ramp) {
+        b.ramp.s += dt * this.ramp.speed;
+        if (b.ramp.s >= this.ramp.len) {
+          b.ramp = null;
+          [b.x, b.y] = this.ramp.path[this.ramp.path.length - 1];
+          b.vx = 0; b.vy = 220;
+          this.onRampMade(b);
+        } else [b.x, b.y] = this.rampPos(b.ramp.s);
+        b.trail.push([b.x, b.y]); if (b.trail.length > 6) b.trail.shift();
+        continue;
+      }
+      const m = this.ramp.mouth;
+      if (b.vy < -220 && b.x > m.x0 && b.x < m.x1 && b.y > m.y0 && b.y < m.y1 && !this.tilted) {
+        b.ramp = { s: 0 }; b.vx = 0; b.vy = 0;
+        sfx.rampIn();
+        continue;
+      }
       for (let i = 0; i < this.sensors.length; i++) {
         const s = this.sensors[i];
         const inside = b.x > s.x0 && b.x < s.x1 && b.y > s.y0 && b.y < s.y1;
@@ -476,7 +539,7 @@ export class Game {
         b.captured -= dt;
         if (b.captured <= 0) {
           b.captured = 0; b.ignoreHole = 0.5;
-          b.vx = 380 + Math.random() * 80; b.vy = 120 + Math.random() * 60;
+          b.vx = 260 + Math.random() * 60; b.vy = 80 + Math.random() * 40;
           sfx.eject();
         }
       } else if (b.ignoreHole <= 0 && Math.hypot(b.x - this.hole.x, b.y - this.hole.y) < this.hole.r) {
@@ -486,7 +549,7 @@ export class Game {
       const sp = Math.hypot(b.vx, b.vy);
       if (sp < 12 && !b.onPlunger && b.captured <= 0) {
         b.stillTime += dt;
-        if (b.stillTime > 5) { b.stillTime = 0; b.vx = (Math.random() - 0.5) * 600; b.vy = -500; }
+        if (b.stillTime > 3) { b.stillTime = 0; b.vx = (Math.random() - 0.5) * 400; b.vy = -380; }
       } else b.stillTime = 0;
       b.trail.push([b.x, b.y]); if (b.trail.length > 6) b.trail.shift();
     }
@@ -499,7 +562,7 @@ export class Game {
   }
 
   stepBall(b, h) {
-    if (b.captured > 0) return;
+    if (b.captured > 0 || b.ramp) return;
     if (b.onPlunger) {
       b.x = 442; b.y = PLUNGER_Y + this.plunger.pull * 26 - b.r; b.vx = 0; b.vy = 0;
       return;
@@ -560,6 +623,7 @@ export class Game {
 
   gameOver() {
     this.state = 'gameover';
+    music.stop();
     const isHigh = this.score > this.highScore;
     if (isHigh) { this.highScore = this.score; saveHigh(this.score); }
     this.dmd.clear();

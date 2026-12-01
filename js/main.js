@@ -1,13 +1,14 @@
 // Start, spelloop och kontroller (tangentbord, pekskärm, rörelsesensor).
 import { Game, fmt } from './game.js';
 import { Renderer } from './render.js';
-import { initAudio, setMuted, audio } from './audio.js';
+import { initAudio, setMuted, setMusic, suspendAudio, audio } from './audio.js';
 
 const canvas = document.getElementById('game');
 const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('start');
 const finalEl = document.getElementById('final');
 const muteBtn = document.getElementById('mute');
+const musicBtn = document.getElementById('music');
 const motionChk = document.getElementById('motion');
 const motionStatus = document.getElementById('motion-status');
 
@@ -18,6 +19,7 @@ window.__game = game; // för felsökning och automatiska tester
 let paused = false;
 const settings = loadSettings();
 setMuted(settings.muted);
+setMusic(settings.music);
 motionChk.checked = settings.motion;
 updateMuteBtn();
 
@@ -44,7 +46,15 @@ muteBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   settings.muted = !audio.muted; setMuted(settings.muted); saveSettings(); updateMuteBtn();
 });
-function updateMuteBtn() { muteBtn.textContent = audio.muted ? '🔇' : '🔊'; }
+function updateMuteBtn() {
+  muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+  musicBtn.textContent = '♫';
+  musicBtn.style.opacity = audio.musicOn ? '1' : '0.4';
+}
+musicBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  settings.music = !audio.musicOn; setMusic(settings.music); saveSettings(); updateMuteBtn();
+});
 
 // ---------- Tangentbord ----------
 const LEFT = ['ShiftLeft', 'KeyZ', 'ArrowLeft'];
@@ -68,7 +78,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyD') game.nudge(-1, 0, 1);     // knuff mot höger kant: bollen åt vänster
   else if (e.code === 'KeyS') game.nudge(0, -1, 1);     // knuff mot underkanten: bollen uppåt
   else if (e.code === 'KeyL') muteBtn.click();
-  else if (e.code === 'KeyP' || e.code === 'Escape') paused = !paused;
+  else if (e.code === 'KeyN') musicBtn.click();
+  else if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
 });
 window.addEventListener('keyup', (e) => {
   if (LEFT.includes(e.code)) game.setFlipper(0, false);
@@ -86,7 +97,7 @@ function refreshFlippers() {
   game.setFlipper(1, down[1]);
 }
 document.addEventListener('pointerdown', (e) => {
-  if (!overlay.hidden || e.target === muteBtn) return;
+  if (!overlay.hidden || e.target === muteBtn || e.target === musicBtn) return;
   initAudio();
   const side = sideOf(e);
   pointers.set(e.pointerId, side);
@@ -168,11 +179,12 @@ function drawPaused() {
 requestAnimationFrame(frame);
 
 window.addEventListener('resize', () => renderer.resize());
-document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') paused = true; });
-canvas.addEventListener('pointerdown', () => { if (paused) paused = false; });
+function setPaused(p) { paused = p; suspendAudio(p); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') setPaused(true); });
+canvas.addEventListener('pointerdown', () => { if (paused) setPaused(false); });
 
 function loadSettings() {
-  try { return { muted: false, motion: true, ...JSON.parse(localStorage.getItem('tartflippern-settings') || '{}') }; }
-  catch { return { muted: false, motion: true }; }
+  try { return { muted: false, motion: true, music: true, ...JSON.parse(localStorage.getItem('tartflippern-settings') || '{}') }; }
+  catch { return { muted: false, motion: true, music: true }; }
 }
 function saveSettings() { try { localStorage.setItem('tartflippern-settings', JSON.stringify(settings)); } catch { /* ignorera */ } }

@@ -5,7 +5,14 @@ tema Socialdemokraterna och regeringsbildningen 2026: tårtan som beställdes f�
 Vänsterpartiet, Centerpartiets svek och alla varningar för SD-ministrar. Satiriskt fan-spel, inte officiellt
 material från något parti.
 
-Allt är egen kod och grafik ritad på canvas, med syntetiserade ljud. Inga beroenden och inget byggsteg.
+Allt är egen kod och grafik ritad på canvas, med syntetiserade ljud. Bakgrundsmusiken är Internationalen
+(Degeyters melodi från 1888, fri från upphovsrätt) spelad som chiptune. Inga beroenden och inget byggsteg.
+
+### Egna ljudklipp
+
+Vill du ha riktiga ljudklipp när man träffar Vänsterpartiets mål eller Centerns hål kan du lägga dem i
+`sounds/vansterpartiet.mp3` och `sounds/centerpartiet.mp3` (även `.m4a`, `.ogg` och `.wav` fungerar).
+Finns filerna spelas de i stället för syntljuden. Använd bara klipp du har rätt att publicera.
 
 ## Spela
 
@@ -36,6 +43,7 @@ från `main` via `.github/workflows/pages.yml`.
 | Skjutare (håll och släpp) | Mellanslag, Enter, ↓ |
 | Knuff | A (vänster kant), D (höger kant), S / Mellanslag (underkant) |
 | Ljud av/på | L |
+| Musik av/på | N |
 | Paus | P |
 
 ## Bordet
@@ -43,8 +51,10 @@ från `main` via `.github/workflows/pages.yml`.
 - **R-O-S-banorna** överst: tänd alla tre för högre bonusmultiplikator (upp till 5×) och +5 mandat.
   Flipprarna flyttar tända lampor (banbyte). Skjut in i den blinkande banan direkt för **skillshot**.
 - **Tårtbumprarna**: 25 träffar ger **tårtkalas** (fira för tidigt) med dubbla poäng i 20 sekunder.
-- **Vänsterpartiets fällmål** (vänster): fäll alla tre för +12 mandat. Tänder Baudins kickback i vänster utbana.
-- **Centerns hål** (uppe till vänster): första gången lovar C stöd (+18 mandat), nästa gång kommer sveket (−18).
+- **Halva blockerare** ovanför utbanorna gör det svårare att tappa bollen på sidorna.
+- **Vänsterpartiets fällmål** (vänster, "Å vi har skjutit raketer..."): fäll alla tre för +12 mandat. Tänder Baudins kickback i vänster utbana.
+- **Centerns hål** (uppe till vänster, "Första torsdan i mars"): första gången lovar C stöd (+18 mandat), nästa gång kommer sveket (−18).
+- **Rampen till Sveavägen 68** (mitten-vänster): tre rampskott ger valvaka och 3-bollars multiball. Under multiball ger rampen jackpott.
 - **SD-varningarna** (höger): träffa alla tre för larm, +8 mandat och multiball.
 - **175 mandat** ger regeringen Andersson: jackpott, extraboll, och nästa mandatperiod ger högre poäng.
 
