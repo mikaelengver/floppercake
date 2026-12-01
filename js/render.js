@@ -47,6 +47,8 @@ export class Renderer {
     load('bBody', 'images/baudin-frilagd.png');
     load('logo', 'images/S%20logga%20-%20Liggande%20Negativ.svg');
     load('cake', 'images/sossetarta-rund.png');
+    // Högerblockets partiledare: läggs i images/ som frilagda PNG (valfritt, annars ritas partimärken)
+    for (const key of Object.keys(POLITICIANS)) load(key, 'images/' + key + '.png');
   }
 
   resize() {
@@ -96,9 +98,10 @@ export class Renderer {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,240,220,0.9)';
     c.font = 'bold 13px "Trebuchet MS", Arial, sans-serif';
-    c.fillText('REGERINGSBILDNINGEN', 270, 372);
+    c.fillText('REGERINGS-', 222.5, 360);
+    c.fillText('BILDNINGEN', 222.5, 374);
     c.font = 'bold 30px "Trebuchet MS", Arial, sans-serif';
-    c.fillStyle = COL.gold; c.fillText('2026', 270, 397);
+    c.fillStyle = COL.gold; c.fillText('2026', 222.5, 398);
     c.font = 'bold 10px Arial, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.75)';
     c.fillText('RIKSDAGEN  ' + MAJORITY + ' MANDAT FÖR MAJORITET', 222.5, 628);
     // etiketter längs fällmålen
@@ -177,6 +180,7 @@ export class Renderer {
       const p = SEATS[i];
       let col;
       if (i < g.mandates) col = i < g.mandates - 1 || blink(3) ? '#ff3b55' : '#fff';
+      else if (i >= SEATS.length - g.rightMandates) col = '#3d7dff';
       else col = 'rgba(0,0,0,0.35)';
       c.fillStyle = col;
       c.fillRect(p.x - 1.6, p.y - 1.6, 3.2, 3.2);
@@ -185,7 +189,9 @@ export class Renderer {
     c.strokeStyle = COL.gold; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(222.5, 612); c.lineTo(222.5, 612 - 96); c.stroke();
     c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.fillStyle = '#fff';
-    c.fillText(g.mandates + ' / ' + MAJORITY, 222.5, 600);
+    c.fillStyle = '#ffd0d6'; c.textAlign = 'right'; c.fillText('S ' + g.mandates, 214, 600);
+    c.fillStyle = '#bcd3ff'; c.textAlign = 'left'; c.fillText(g.rightMandates + ' H', 231, 600);
+    c.textAlign = 'center';
     void mp;
 
     // ROS-banornas lampor
@@ -261,6 +267,30 @@ export class Renderer {
     for (const p of g.posts) { c.fillStyle = '#ff2d4a'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
 
     this.drawRamp(c, blink, recent);
+    this.drawLoop(c, blink, recent);
+    this.drawRightTargets(c, blink, recent);
+    // SD-bumpern med Denice Westerberg
+    {
+      const b = g.sdBumper, hit = recent('sdbumper', 0.12);
+      c.save();
+      if (hit) { c.shadowColor = '#ffe600'; c.shadowBlur = 22; }
+      c.fillStyle = hit ? '#fff' : '#ffd400'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = '#1f5fa8'; c.beginPath(); c.arc(b.x, b.y, b.r - 3.5, 0, Math.PI * 2); c.fill();
+      const face = this.img.westerberg;
+      if (face) {
+        c.save(); c.beginPath(); c.arc(b.x, b.y, b.r - 3.5, 0, Math.PI * 2); c.clip();
+        const side = Math.min(face.width, face.height);
+        c.drawImage(face, (face.width - side) / 2, 0, side, side, b.x - b.r + 3.5, b.y - b.r + 3.5, (b.r - 3.5) * 2, (b.r - 3.5) * 2);
+        c.restore();
+      } else {
+        c.fillStyle = '#ffd400'; c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('SD', b.x, b.y + 1);
+      }
+      c.font = 'bold 7px Arial'; c.fillStyle = '#fff'; c.textAlign = 'center';
+      c.fillText('STÖDRÖSTER', b.x, b.y + b.r + 8);
+      c.restore();
+    }
 
     // skjutare
     const pull = g.plunger.pull * 26;
@@ -321,6 +351,34 @@ export class Renderer {
         c.strokeText('TÅRTKALAS!', 222.5, 338); c.fillText('TÅRTKALAS!', 222.5, 338);
       }
     }
+    // Högerpolitiker glider in nere till höger
+    const rightGovShowing = g.flash.rightGov !== undefined && t - g.flash.rightGov < 3.5;
+    if (!rightGovShowing && g.flash.right !== undefined && t - g.flash.right < 2.4 && !(g.flash.gov !== undefined && t - g.flash.gov < 3.5)) {
+      const e = t - g.flash.right;
+      const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
+      const p = POLITICIANS[g.rightWho] || POLITICIANS.kristersson;
+      const img = this.img[g.rightWho];
+      const h = 200, w = img ? h * img.width / img.height : 120;
+      const x = TW - 35 - slide * (w + 10) + w, y = 660;
+      if (img) c.drawImage(img, x - w, y - h, w, h);
+      else badge(c, x - w / 2, y - 70, 52, p);
+      if (slide > 0.9) speechLeft(c, x - w + 8, y - h + (img ? 10 : 60), g.rightText || '');
+    }
+    // Regeringen Kristersson: alla fyra partiledare
+    if (g.flash.rightGov !== undefined && t - g.flash.rightGov < 3.5) {
+      const k = Math.min(1, (t - g.flash.rightGov) / 0.4);
+      c.fillStyle = `rgba(0,10,40,${0.6 * k})`; c.fillRect(20, 250, 405, 420);
+      ['kristersson', 'busch', 'mohamsson', 'thand-ringqvist'].forEach((key, i) => {
+        const x = 75 + i * 98, y = 450;
+        const img = this.img[key];
+        if (img) { const h = 150 * k, w = h * img.width / img.height; c.drawImage(img, x - w / 2, y + 60 - h, w, h); }
+        else badge(c, x, y, 38 * k, POLITICIANS[key]);
+      });
+      c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#7fb0ff';
+      c.strokeText('REGERINGEN KRISTERSSON', 222.5, 560); c.fillText('REGERINGEN KRISTERSSON', 222.5, 560);
+      c.font = 'bold 13px Arial'; c.fillStyle = '#fff';
+      c.fillText('med stöd av SD, efter hemliga samtal på Stureplan', 222.5, 585);
+    }
     // Baudin dyker upp nere till vänster vid sina händelser
     const govShowing = g.flash.gov !== undefined && t - g.flash.gov < 3.5;
     if (this.img.bBody && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
@@ -338,6 +396,62 @@ export class Renderer {
     }
   }
 }
+
+Renderer.prototype.drawRightTargets = function (c, blink, recent) {
+  const g = this.game;
+  const labels = ['M', 'KD', 'L'], cols = ['#1b49dd', '#005ea1', '#006ab3'];
+  for (const tg of g.rightTargets) {
+    const mx = (tg.ax + tg.bx) / 2, my = (tg.ay + tg.by) / 2;
+    c.lineCap = 'butt';
+    c.strokeStyle = COL.gold; c.lineWidth = 12;
+    c.beginPath(); c.moveTo(tg.ax, tg.ay); c.lineTo(tg.bx, tg.by); c.stroke();
+    c.strokeStyle = recent('rt' + tg.idx) ? '#fff' : cols[tg.idx]; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(tg.ax, tg.ay); c.lineTo(tg.bx, tg.by); c.stroke();
+    c.lineCap = 'round';
+    c.fillStyle = '#fff'; c.font = 'bold 8px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(labels[tg.idx], mx, my + 1);
+    // normal mot spelfältet (ned till vänster)
+    lamp(c, mx - 15, my + 10, 5, '#7fb0ff', tg.lit);
+  }
+  c.save(); c.font = 'italic bold 10px Georgia, serif'; c.fillStyle = '#d6e4ff';
+  c.translate(360, 215); c.rotate(Math.atan2(85, 55)); c.textAlign = 'center';
+  c.fillText('TIDÖPARTIERNA', 0, -16); c.restore();
+};
+
+Renderer.prototype.drawLoop = function (c, blink, recent) {
+  const g = this.game, r = g.loop, p = r.path;
+  c.save(); c.translate(6, 8);
+  c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 26; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+  c.restore();
+  c.strokeStyle = recent('loop', 0.5) ? 'rgba(255,230,150,0.45)' : 'rgba(40,80,200,0.18)'; c.lineWidth = 26;
+  c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+  for (const side of [-12, 12]) {
+    c.strokeStyle = COL.gold; c.lineWidth = 2.2;
+    c.beginPath();
+    for (let i = 0; i < p.length; i++) {
+      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const x = p[i][0] - (b[1] - a[1]) / len * side, y = p[i][1] + (b[0] - a[0]) / len * side;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  // champagneglas i loopen
+  c.save(); c.translate(352, 292);
+  c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,215,120,0.85)';
+  c.beginPath(); c.moveTo(-7, -11); c.lineTo(7, -11); c.lineTo(2, 0); c.lineTo(-2, 0); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 9); c.moveTo(-5, 10); c.lineTo(5, 10); c.stroke();
+  c.restore();
+  const m = r.mouth, ax = (m.x0 + m.x1) / 2;
+  c.fillStyle = 'rgba(255,215,120,0.9)';
+  c.beginPath(); c.moveTo(m.x0, m.y1); c.lineTo(m.x1, m.y1); c.lineTo(m.x1 - 6, m.y1 + 8); c.lineTo(m.x0 + 6, m.y1 + 8); c.closePath(); c.fill();
+  c.fillStyle = blink(3) ? '#7fb0ff' : '#1b3a7a';
+  c.beginPath(); c.moveTo(ax, m.y1 + 14); c.lineTo(ax - 9, m.y1 + 28); c.lineTo(ax + 9, m.y1 + 28); c.closePath(); c.fill();
+  for (let i = 0; i < 5; i++) lamp(c, ax - 26 + i * 13, m.y1 + 40, 5, '#7fb0ff', g.stureplan > i);
+  c.font = 'italic bold 8px Georgia, serif'; c.fillStyle = '#d6e4ff'; c.textAlign = 'center';
+  c.fillText('STUREPLAN', ax, m.y1 + 55);
+};
 
 Renderer.prototype.drawRamp = function (c, blink, recent) {
   const g = this.game, r = g.ramp, p = r.path;
@@ -390,6 +504,40 @@ Renderer.prototype.drawRamp = function (c, blink, recent) {
 };
 
 // ---------- Hjälpfunktioner för ritning ----------
+const POLITICIANS = {
+  kristersson: { name: 'KRISTERSSON', party: 'M', color: '#1b49dd' },
+  busch: { name: 'BUSCH', party: 'KD', color: '#005ea1' },
+  mohamsson: { name: 'MOHAMSSON', party: 'L', color: '#006ab3' },
+  'thand-ringqvist': { name: 'THAND RINGQVIST', party: 'C', color: '#009933' },
+  westerberg: { name: 'WESTERBERG', party: 'SD', color: '#1f5fa8' },
+};
+
+function badge(c, x, y, r, p) {
+  if (r <= 1) return;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 10;
+  c.fillStyle = COL.gold; c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = p.color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff'; c.font = `bold ${Math.round(r * 0.8)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(p.party, x, y + 1);
+  c.font = `bold ${Math.max(8, Math.round(r * 0.28))}px Arial`;
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
+  c.strokeText(p.name, x, y + r + 12); c.fillText(p.name, x, y + r + 12);
+  c.restore();
+}
+
+function speechLeft(c, xRight, y, text) {
+  c.save();
+  c.font = 'bold 11px Arial'; c.textBaseline = 'middle'; c.textAlign = 'left';
+  const w = Math.min(190, c.measureText(text).width + 16), h = 26, x = xRight - w;
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+  c.beginPath(); c.roundRect(x, y - h / 2, w, h, 8); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(x + w - 6, y + 6); c.lineTo(x + w + 8, y + 14); c.lineTo(x + w - 14, y + 10); c.closePath(); c.fill();
+  c.fillStyle = '#123a8a'; c.fillText(text, x + 8, y + 1, w - 16);
+  c.restore();
+}
+
 function drawCutout(c, img, cx, bottom, h, caption) {
   const w = h * img.width / img.height;
   c.save();

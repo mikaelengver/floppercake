@@ -57,6 +57,10 @@ från `main` via `.github/workflows/pages.yml`.
 - **Vänsterpartiets fällmål** (vänster, raketsången): fäll alla tre för +12 mandat. Tänder Baudins kickback i vänster utbana.
 - **Centerns hål** (uppe till vänster, "Första torsdan i mars"): första gången lovar C stöd (+18 mandat), nästa gång kommer sveket (−18).
 - **Rampen till Sveavägen 68** (mitten-vänster): tre rampskott ger valvaka och 3-bollars multiball. Under multiball ger rampen jackpott.
+- **Högerblocket**: M, KD och L försöker också bilda regering. Båda blocken startar på 0 mandat.
+  Tidöpartiernas mål uppe till höger, SD-bumpern (Denice Westerberg, stödröster) och **Stureplansloopen** ger
+  högersidan mandat. Fem varv i loopen (hemliga samtal med C och SD) ger 195 mandat och regeringen Kristersson,
+  och då börjar båda blocken om. Centerns svek flyttar 24 mandat till högersidan.
 - **SD-varningarna** (höger): träffa alla tre för larm, +8 mandat och multiball.
 - **175 mandat** ger regeringen Andersson: jackpott, extraboll, och nästa mandatperiod ger högre poäng.
 

@@ -106,6 +106,7 @@ export const sfx = {
   betray() { [600, 500, 400, 300, 200].forEach((f, i) => tone(f, 0.15, 'sawtooth', 0.15, null, i * 0.12)); },
   skill() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.1, 'square', 0.15, null, i * 0.06)); },
   extra() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15, 'square', 0.18, null, i * 0.1)); },
+  elegant() { [1568, 1976, 2349].forEach((f, i) => tone(f, 0.25, 'sine', 0.18, null, i * 0.06)); },
   ramp() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.09, 'square', 0.15, null, i * 0.05)); },
   rampIn() { tone(220, 0.5, 'sawtooth', 0.12, 880); },
   rockets() { for (let i = 0; i < 3; i++) { noise(0.25, 0.25, 2500, i * 0.12); tone(300, 0.25, 'sawtooth', 0.08, 1400, i * 0.12); } },
