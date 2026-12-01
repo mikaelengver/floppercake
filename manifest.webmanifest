@@ -1,0 +1,10 @@
+{
+  "name": "Tårtflippern 2026",
+  "short_name": "Tårtflippern",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b0405",
+  "theme_color": "#b0001b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

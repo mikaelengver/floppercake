@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0405">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Tårtflippern 2026</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Flipperbord"></canvas>
+  <button id="mute" title="Ljud av/på (L)">🔊</button>
+
+  <div id="overlay">
+    <div class="card">
+      <div class="rose">🌹</div>
+      <h1>Tårtflippern</h1>
+      <p class="sub">Regeringsbildningen 2026</p>
+      <p class="story">
+        Valnatten är slut och Magdalena Andersson ska bilda regering. Partisekreterare Tobias Baudin
+        har redan beställt tårtan. Samla <b>175 mandat</b>: tämj bråket med Vänsterpartiet, akta dig för
+        Centerpartiets svek och lyssna på alla varningar för SD-ministrar.
+      </p>
+      <p id="final" hidden></p>
+      <button id="start">Starta spelet</button>
+      <label class="opt"><input type="checkbox" id="motion" checked> Knacka på telefonen för att knuffa</label>
+      <p id="motion-status" class="small"></p>
+
+      <details>
+        <summary>Så spelar du</summary>
+        <h3>Mobil</h3>
+        <ul>
+          <li>Tryck på <b>vänster halva</b> av skärmen: vänster flipper. <b>Höger halva</b>: höger flipper.</li>
+          <li>Skjut in bollen: <b>håll</b> på höger sida och <b>släpp</b>. Ju längre du håller, desto hårdare skott.</li>
+          <li>Knacka lätt på telefonens vänstra, högra eller nedre kant för att <b>knuffa</b> bordet.</li>
+          <li>För många eller för hårda knackningar ger <b>TILT</b>: flipprarna slutar fungera och bollen går förlorad.</li>
+        </ul>
+        <h3>Dator</h3>
+        <ul>
+          <li>Vänster flipper: <kbd>Vänster Shift</kbd> / <kbd>Z</kbd> / <kbd>←</kbd></li>
+          <li>Höger flipper: <kbd>Höger Shift</kbd> / <kbd>M</kbd> / <kbd>-</kbd> / <kbd>→</kbd></li>
+          <li>Skjutare: håll och släpp <kbd>Mellanslag</kbd> / <kbd>Enter</kbd> / <kbd>↓</kbd></li>
+          <li>Knuff: <kbd>A</kbd> (vänster kant), <kbd>D</kbd> (höger kant), <kbd>S</kbd> eller <kbd>Mellanslag</kbd> (underkant)</li>
+          <li>Ljud: <kbd>L</kbd> &middot; Paus: <kbd>P</kbd></li>
+        </ul>
+        <h3>Bordet</h3>
+        <ul>
+          <li><b>R-O-S-banorna</b> överst: tänd alla tre för högre bonusmultiplikator och +5 mandat. Flipprarna flyttar lamporna.</li>
+          <li><b>Tårtbumprarna</b>: 25 träffar ger <b>tårtkalas</b> (fira för tidigt) med dubbla poäng i 20 sekunder.</li>
+          <li><b>Vänsterpartiets fällmål</b>: fäll alla tre, bråka klart och få +12 mandat. Tänder Baudins räddning (kickback) i vänster utbana.</li>
+          <li><b>Centerns hål</b>: första gången lovar C stöd (+18 mandat). Nästa gång kommer sveket (−18).</li>
+          <li><b>SD-varningarna</b>: träffa alla tre varningsmålen för larm, +8 mandat och multiball.</li>
+          <li>Når du <b>175 mandat</b> blir Magdalena Andersson statsminister: jackpott, extraboll och nästa mandatperiod ger högre poäng.</li>
+        </ul>
+      </details>
+      <p class="small">Ett satiriskt fan-spel. Inte officiellt material från något parti.</p>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

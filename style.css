@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: #0b0405; color: #fff;
+  font-family: "Trebuchet MS", system-ui, -apple-system, Arial, sans-serif;
+  overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+}
+body { display: flex; align-items: center; justify-content: center; }
+canvas { display: block; touch-action: none; }
+
+#mute {
+  position: fixed; top: 6px; right: 6px; z-index: 5;
+  background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px; font-size: 18px; padding: 4px 8px; cursor: pointer;
+}
+
+#overlay {
+  position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at top, rgba(160,10,30,0.92), rgba(20,4,8,0.96));
+  overflow-y: auto; touch-action: pan-y; padding: 16px;
+}
+#overlay[hidden] { display: none; }
+.card {
+  max-width: 440px; width: 100%; text-align: center; margin: auto;
+  background: rgba(0,0,0,0.35); border: 2px solid #e8112d; border-radius: 16px; padding: 20px 18px;
+  box-shadow: 0 0 40px rgba(232,17,45,0.4);
+}
+.rose { font-size: 44px; line-height: 1; }
+h1 {
+  margin: 6px 0 0; font-size: 38px; letter-spacing: 1px; color: #ffcc33;
+  text-shadow: 0 3px 0 #7a0612, 0 0 18px rgba(255,140,0,0.5);
+}
+.sub { margin: 0 0 10px; font-weight: bold; color: #ffd6dc; letter-spacing: 2px; text-transform: uppercase; font-size: 13px; }
+.story { font-size: 14px; line-height: 1.45; color: #ffeef0; }
+#final { font-size: 15px; background: rgba(255,204,51,0.12); border-radius: 8px; padding: 8px; }
+#start {
+  margin: 10px 0 8px; font-size: 22px; font-weight: bold; padding: 12px 32px; border-radius: 40px;
+  background: linear-gradient(#ff2d4a, #b0001b); color: #fff; border: 2px solid #ffcc33; cursor: pointer;
+  box-shadow: 0 4px 0 #5c0510;
+}
+#start:active { transform: translateY(2px); box-shadow: 0 2px 0 #5c0510; }
+.opt { display: block; font-size: 13px; color: #ffd6dc; }
+.small { font-size: 11px; color: rgba(255,255,255,0.6); }
+details { text-align: left; margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; font-weight: bold; color: #ffcc33; text-align: center; }
+details h3 { margin: 10px 0 4px; font-size: 14px; color: #ffd6dc; }
+details ul { margin: 0; padding-left: 18px; line-height: 1.45; }
+kbd {
+  background: #2a1014; border: 1px solid #6d2a33; border-radius: 4px; padding: 0 4px; font-size: 11px;
+  font-family: inherit;
+}
