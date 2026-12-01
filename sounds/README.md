@@ -4,4 +4,4 @@ Valfria ljudfiler (mp3, m4a, ogg eller wav):
 - `vansterpartiet.mp3`: spelas när man träffar Vänsterpartiets mål
 - `centerpartiet.mp3`: spelas när bollen går i Centerns hål
 
-Saknas en fil används spelets syntetiserade ljud. Använd bara filer du har rätt att publicera.
+Filnamnen `Centerpartiet_Annie_Loof.mp3`, `Internationalen_Socialdemokraternas_Jubileumskor.mp3` och `vänsterpartiet.mp3` fungerar också. Saknas en fil används spelets syntetiserade ljud.

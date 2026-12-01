@@ -20,13 +20,19 @@ export function initAudio() {
   for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
 }
 
-const ALT_NAMES = { vansterpartiet: ['vansterpartiet', 'vänsterpartiet'], centerpartiet: ['centerpartiet'], internationalen: ['internationalen'] };
+const ALT_NAMES = {
+  vansterpartiet: ['vansterpartiet', 'vänsterpartiet'],
+  centerpartiet: ['centerpartiet', 'Centerpartiet_Annie_Loof'],
+  internationalen: ['internationalen', 'Internationalen_Socialdemokraternas_Jubileumskor'],
+};
 async function loadSample(name) {
   for (const base of ALT_NAMES[name] || [name]) for (const ext of ['mp3', 'm4a', 'ogg', 'wav']) {
     try {
       const r = await fetch(`sounds/${encodeURIComponent(base)}.${ext}`);
       if (!r.ok) continue;
       samples[name] = await ctx.decodeAudioData(await r.arrayBuffer());
+      // byt från chiptune till inspelningen om musiken redan har startat
+      if (name === 'internationalen' && musicTimer) { music.stop(); music.start(); }
       return;
     } catch { /* filen finns inte eller går inte att avkoda */ }
   }
