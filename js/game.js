@@ -33,7 +33,7 @@ export class Game {
     this.state = 'attract';
     this.resetGame();
     this.state = 'attract';
-    this.dmd.show('TÅRTFLIPPERN', 'REGERINGSBILDNINGEN 2026', 999, { prio: 0 });
+    this.dmd.show('TÅRTFLOPPERN', 'REGERINGSBILDNINGEN 2026', 999, { prio: 0 });
   }
 
   // ---------- Bordet ----------
@@ -190,6 +190,8 @@ export class Game {
     if (this.mandates >= MAJORITY) this.formGovernment();
   }
 
+  baudin(text) { this.flash.baudin = this.time; this.baudinText = text; }
+
   popup(x, y, text, color = '#fff') { this.fx.push({ x, y, text, color, t: 0, dur: 1.1 }); }
 
   // ---------- Händelser ----------
@@ -210,6 +212,7 @@ export class Game {
     this.add(10000, 1000);
     this.dmd.show('TÅRTKALAS!', 'FIRA FÖR TIDIGT! DUBBLA POÄNG', 3, { prio: 3, flash: true });
     this.dmd.show('BAUDIN:', 'BESTÄLL TÅRTAN, VI HAR VUNNIT!', 3, { prio: 2 });
+    this.baudin('BESTÄLL TÅRTAN!');
   }
 
   onSling(s) {
@@ -252,6 +255,7 @@ export class Game {
       sfx.eject();
       this.flash.kickback = this.time;
       this.dmd.show('BAUDIN RÄDDAR!', 'BOLLEN TILLBAKA IN', 2, { prio: 3 });
+      this.baudin('JAG RÄDDAR BOLLEN!');
       return;
     }
     this.add(1000, 0);
@@ -272,9 +276,10 @@ export class Game {
       this.kickback = true;
       this.dmd.show('BRÅK MED V!', 'MEN DE RÖSTAR JA: +12 MANDAT', 3, { prio: 3, flash: true });
       this.dmd.show('BAUDIN REDO', 'KICKBACK TÄND', 1.8);
+      this.baudin('KICKBACKEN ÄR TÄND!');
       this.vResetTimer = 1.5;
     } else {
-      this.dmd.show('Å VI HAR SKJUTIT', 'RAKETER...', 1.6, { prio: 2 });
+      this.dmd.show('VÄNSTERPARTIET', 'RAKETSÅNGEN IGEN!', 1.6, { prio: 2 });
     }
   }
 
@@ -588,6 +593,7 @@ export class Game {
     if (this.ballSave > 0 && !this.tilted) {
       this.pendingLaunch++;
       this.dmd.show('BOLLEN RÄDDAD', 'BAUDIN FIXAR DET', 1.8, { prio: 3 });
+      this.baudin('LUGN, JAG FIXAR DET!');
       return;
     }
     if (this.balls.length > 0 || this.pendingLaunch > 0) {
@@ -644,7 +650,7 @@ export class Game {
   idleDisplay() {
     if (this.state === 'attract') {
       const phase = Math.floor(this.time / 3) % 3;
-      if (phase === 0) return { l1: 'TÅRTFLIPPERN', l2: 'REGERINGSBILDNINGEN 2026' };
+      if (phase === 0) return { l1: 'TÅRTFLOPPERN', l2: 'REGERINGSBILDNINGEN 2026' };
       if (phase === 1) return { l1: 'REKORD', l2: fmt(this.highScore) };
       return { l1: 'TRYCK START', l2: 'FÖR ATT SPELA' };
     }

@@ -25,7 +25,8 @@ canvas { display: block; touch-action: none; }
   background: rgba(0,0,0,0.35); border: 2px solid #e8112d; border-radius: 16px; padding: 20px 18px;
   box-shadow: 0 0 40px rgba(232,17,45,0.4);
 }
-.rose { font-size: 44px; line-height: 1; }
+.logo { width: 170px; max-width: 60%; display: block; margin: 0 auto 6px; }
+.hero { height: 130px; display: block; margin: 0 auto -6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); }
 h1 {
   margin: 6px 0 0; font-size: 38px; letter-spacing: 1px; color: #ffcc33;
   text-shadow: 0 3px 0 #7a0612, 0 0 18px rgba(255,140,0,0.5);

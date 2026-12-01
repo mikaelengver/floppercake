@@ -34,17 +34,18 @@ export class Renderer {
     this.canvas = canvas; this.game = game;
     this.ctx = canvas.getContext('2d');
     this.bg = document.createElement('canvas');
+    this.img = {};
     this.resize();
-    // Valfritt porträtt: images/magdalena.(webp|jpg|png). Saknas filen ritas rosen.
-    this.portrait = null;
-    const tryLoad = (exts) => {
-      if (!exts.length) return;
+    // Bilder: frilagda porträtt och S-loggan (från images/). Saknas en fil ritas spelet utan den.
+    const load = (key, src) => {
       const img = new Image();
-      img.onload = () => { this.portrait = img; this.resize(); };
-      img.onerror = () => tryLoad(exts.slice(1));
-      img.src = 'images/magdalena.' + exts[0];
+      img.onload = () => { this.img[key] = img; this.resize(); };
+      img.src = src;
     };
-    tryLoad(['webp', 'jpg', 'png']);
+    load('mFace', 'images/magdalena-ansikte.png');
+    load('mBody', 'images/magdalena-frilagd.png');
+    load('bBody', 'images/baudin-frilagd.png');
+    load('logo', 'images/S%20logga%20-%20Liggande%20Negativ.svg');
   }
 
   resize() {
@@ -88,7 +89,7 @@ export class Renderer {
     // skjutarbanan
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(LANE_X, 250, 460 - LANE_X, TH);
     // ros
-    if (this.portrait) drawPortrait(c, this.portrait, 222.5, 462, 46, 'STATSMINISTERKANDIDAT');
+    if (this.img.mFace) drawPortrait(c, this.img.mFace, 222.5, 462, 46, 'STATSMINISTERKANDIDAT');
     else drawRose(c, 222.5, 455, 1.15);
     // texter
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -115,6 +116,12 @@ export class Renderer {
     c.fillStyle = '#20080c';
     c.beginPath(); c.moveTo(20, TH); c.lineTo(20, 850); c.lineTo(130, 820); c.lineTo(140, 860); c.lineTo(140, TH); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(LANE_X, TH); c.lineTo(LANE_X, 850); c.lineTo(mirror(130), 820); c.lineTo(mirror(140), 860); c.lineTo(mirror(140), TH); c.closePath(); c.fill();
+    if (this.img && this.img.logo) {
+      const lw = 104, lh = lw * 203.06 / 973;
+      c.drawImage(this.img.logo, 28, 872, lw, lh);
+    }
+    c.font = 'bold 11px Arial'; c.fillStyle = 'rgba(255,255,255,0.8)'; c.textAlign = 'center';
+    c.fillText('TÅRTFLOPPERN', mirror(80), 884);
     c.restore();
 
     // väggar
@@ -290,9 +297,21 @@ export class Renderer {
     }
     c.globalAlpha = 1;
 
-    if (this.portrait && g.flash.gov !== undefined && t - g.flash.gov < 3.5) {
-      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(20, 300, 440, 330);
-      drawPortrait(c, this.portrait, 222.5, 455, 110, 'STATSMINISTER ANDERSSON');
+    // Magdalena kliver fram när regeringen bildas
+    if (this.img.mBody && g.flash.gov !== undefined && t - g.flash.gov < 3.5) {
+      const k = Math.min(1, (t - g.flash.gov) / 0.4);
+      c.fillStyle = `rgba(0,0,0,${0.5 * k})`; c.fillRect(20, 250, 405, 420);
+      drawCutout(c, this.img.mBody, 222.5, 640, 330 * (0.6 + 0.4 * k), 'STATSMINISTER ANDERSSON');
+    }
+    // Baudin dyker upp nere till vänster vid sina händelser
+    const govShowing = g.flash.gov !== undefined && t - g.flash.gov < 3.5;
+    if (this.img.bBody && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
+      const e = t - g.flash.baudin;
+      const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
+      const h = 210, w = h * this.img.bBody.width / this.img.bBody.height;
+      const x = -w + slide * (w + 10), y = 660;
+      c.drawImage(this.img.bBody, x, y - h, w, h);
+      if (slide > 0.9) speech(c, x + w - 10, y - h + 10, g.baudinText || 'BAUDIN HÄR!');
     }
     if (g.tilted && blink(2)) {
       c.font = 'bold 72px Arial'; c.fillStyle = 'rgba(255,220,0,0.85)';
@@ -353,6 +372,32 @@ Renderer.prototype.drawRamp = function (c, blink, recent) {
 };
 
 // ---------- Hjälpfunktioner för ritning ----------
+function drawCutout(c, img, cx, bottom, h, caption) {
+  const w = h * img.width / img.height;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 18;
+  c.drawImage(img, cx - w / 2, bottom - h, w, h);
+  c.restore();
+  c.save();
+  c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const tw = c.measureText(caption).width + 20;
+  c.fillStyle = '#e8112d'; c.fillRect(cx - tw / 2, bottom - 4, tw, 24);
+  c.strokeStyle = '#ffcc33'; c.lineWidth = 2; c.strokeRect(cx - tw / 2, bottom - 4, tw, 24);
+  c.fillStyle = '#fff'; c.fillText(caption, cx, bottom + 8);
+  c.restore();
+}
+
+function speech(c, x, y, text) {
+  c.save();
+  c.font = 'bold 11px Arial'; c.textBaseline = 'middle'; c.textAlign = 'left';
+  const w = Math.min(190, c.measureText(text).width + 16), h = 26;
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+  c.beginPath(); c.roundRect(x, y - h / 2, w, h, 8); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(x + 6, y + 6); c.lineTo(x - 8, y + 14); c.lineTo(x + 14, y + 10); c.closePath(); c.fill();
+  c.fillStyle = '#b0001b'; c.fillText(text, x + 8, y + 1, w - 16);
+  c.restore();
+}
+
 function drawPortrait(c, img, x, y, r, caption) {
   c.save();
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(x + 4, y + 5, r + 5, 0, Math.PI * 2); c.fill();

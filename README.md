@@ -1,4 +1,4 @@
-# Tårtflippern 2026 – Regeringsbildningen
+# Tårtfloppern 2026 – Regeringsbildningen
 
 Ett flipperspel i webbläsaren med 90-talskänsla (punktmatrisdisplay, snabba flippers, knuff och TILT) och
 tema Socialdemokraterna och regeringsbildningen 2026: tårtan som beställdes för tidigt, bråket med
@@ -54,7 +54,7 @@ från `main` via `.github/workflows/pages.yml`.
   Flipprarna flyttar tända lampor (banbyte). Skjut in i den blinkande banan direkt för **skillshot**.
 - **Tårtbumprarna**: 25 träffar ger **tårtkalas** (fira för tidigt) med dubbla poäng i 20 sekunder.
 - **Halva blockerare** ovanför utbanorna gör det svårare att tappa bollen på sidorna.
-- **Vänsterpartiets fällmål** (vänster, "Å vi har skjutit raketer..."): fäll alla tre för +12 mandat. Tänder Baudins kickback i vänster utbana.
+- **Vänsterpartiets fällmål** (vänster, raketsången): fäll alla tre för +12 mandat. Tänder Baudins kickback i vänster utbana.
 - **Centerns hål** (uppe till vänster, "Första torsdan i mars"): första gången lovar C stöd (+18 mandat), nästa gång kommer sveket (−18).
 - **Rampen till Sveavägen 68** (mitten-vänster): tre rampskott ger valvaka och 3-bollars multiball. Under multiball ger rampen jackpott.
 - **SD-varningarna** (höger): träffa alla tre för larm, +8 mandat och multiball.
