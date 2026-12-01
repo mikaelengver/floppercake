@@ -3,6 +3,7 @@
 let ctx = null, master = null, musicGain = null;
 export const audio = { muted: false, musicOn: true };
 const samples = {};
+const playing = {};
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -19,10 +20,11 @@ export function initAudio() {
   for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
 }
 
+const ALT_NAMES = { vansterpartiet: ['vansterpartiet', 'vänsterpartiet'], centerpartiet: ['centerpartiet'], internationalen: ['internationalen'] };
 async function loadSample(name) {
-  for (const ext of ['mp3', 'm4a', 'ogg', 'wav']) {
+  for (const base of ALT_NAMES[name] || [name]) for (const ext of ['mp3', 'm4a', 'ogg', 'wav']) {
     try {
-      const r = await fetch(`sounds/${name}.${ext}`);
+      const r = await fetch(`sounds/${encodeURIComponent(base)}.${ext}`);
       if (!r.ok) continue;
       samples[name] = await ctx.decodeAudioData(await r.arrayBuffer());
       return;
@@ -35,7 +37,10 @@ export function playSample(name) {
   const buf = samples[name];
   if (!ctx || !buf) return false;
   if (audio.muted) return true;
+  // Ett långt klipp startas inte om medan det redan spelas
+  if (playing[name] && ctx.currentTime < playing[name]) return true;
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(master); s.start();
+  playing[name] = ctx.currentTime + buf.duration;
   return true;
 }
 
