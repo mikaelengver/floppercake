@@ -28,8 +28,8 @@ SPOKEN = {
 # modell, tonhöjd (1 = oförändrad), bevara formanter, talhastighet (length scale, >1 = långsammare)
 STYLE = {
   'baudin':          ('nst', 0.80, False, 1.08),   # supermörk
-  'kristersson':     ('nst', 1.06, True, 1.00),
-  'magdalena':       ('alma', 1.06, True, 1.00),
+  'kristersson':     ('nst', 1.06, True, 0.84),
+  'magdalena':       ('alma', 0.93, True, 1.00),
   'busch':           ('alma', 1.16, True, 0.95),
   'mohamsson':       ('alma', 1.12, True, 1.05),
   'thand-ringqvist': ('alma', 1.20, True, 0.92),
