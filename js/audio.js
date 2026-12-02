@@ -6,7 +6,7 @@ const samples = {};
 const playing = {};
 
 export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); unlockSpeech(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
@@ -16,6 +16,7 @@ export function initAudio() {
   musicGain = ctx.createGain();
   musicGain.gain.value = audio.musicOn ? 0.32 : 0;
   musicGain.connect(master);
+  unlockSpeech();
   // Egna ljudklipp (valfria): lägg filerna i sounds/ så används de i stället för syntljuden.
   for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
 }
@@ -218,11 +219,26 @@ function pickVoices() {
   return { m, f: f.length ? f : sv, all: sv };
 }
 if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { voices = pickVoices(); });
+// iOS/Android släpper bara fram talsyntes efter att den startats en gång inne i en knapptryckning
+let speechUnlocked = false, currentUtt = null, speakTimer = null;
+function unlockSpeech() {
+  if (speechUnlocked || !('speechSynthesis' in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0; u.lang = 'sv-SE';
+    speechSynthesis.speak(u);
+    speechUnlocked = true;
+    voices = pickVoices();
+  } catch { /* talsyntes saknas */ }
+}
+function duckMusic(on) {
+  if (!ctx || !musicGain || !audio.musicOn) return;
+  musicGain.gain.setTargetAtTime(on ? 0.1 : 0.32, ctx.currentTime, 0.15);
+}
 export function say(text, who) {
   if (audio.muted || !('speechSynthesis' in window)) return;
   if (!voices) voices = pickVoices();
   try {
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/\d+\/\d+/, ''));
     u.lang = 'sv-SE';
     const st = VOICE_STYLE[who] || { g: 'f', pitch: 1, rate: 1 };
@@ -231,10 +247,21 @@ export function say(text, who) {
       const list = st.g === 'm' && voices.m.length ? voices.m : voices.f;
       u.voice = list[Math.abs(hash(who)) % list.length];
       // ingen mansröst installerad: sänk en kvinnoröst kraftigt
-      if (st.g === 'm' && !voices.m.length) pitch = Math.max(0.05, pitch - 0.35);
-    } else if (st.g === 'm') pitch = Math.max(0.05, pitch - 0.35);
+      if (st.g === 'm' && !voices.m.length) pitch = Math.max(0.3, pitch - 0.35);
+    } else if (st.g === 'm') pitch = Math.max(0.3, pitch - 0.35);
     u.pitch = pitch; u.rate = st.rate; u.volume = 1;
-    speechSynthesis.speak(u);
+    u.onstart = () => duckMusic(true);
+    u.onend = u.onerror = () => { if (currentUtt === u) duckMusic(false); };
+    currentUtt = u; // håll kvar en referens, annars kan Chrome slänga repliken innan den läses
+    clearTimeout(speakTimer);
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      speechSynthesis.cancel();
+      // cancel + speak i samma ögonblick tappar repliken i vissa webbläsare
+      speakTimer = setTimeout(() => { speechSynthesis.resume(); speechSynthesis.speak(u); }, 60);
+    } else {
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+    }
   } catch { /* talsyntes saknas */ }
 }
 function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }
