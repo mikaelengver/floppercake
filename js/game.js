@@ -55,8 +55,14 @@ export class Game {
     W(polyline([[mirror(55), 628], [mirror(55), 745], [mirror(138), 790]], { r: 3, e: 0.3, tag: 'guide' }));
     // Halva blockerare ovanför utbanorna ("Magdalenas skydd")
     // envägs: stoppar bollar ovanifrån men släpper igenom Baudins räddningsskott underifrån
-    W(seg(20, 562, 40, 600, { r: 4, e: 0.45, tag: 'blocker', oneWay: [1, -0.5] }));
-    W(seg(mirror(20), 562, mirror(40), 600, { r: 4, e: 0.45, tag: 'blocker', oneWay: [-1, -0.5] }));
+    // Den vänstra viks upp mot väggen när kickbacken slår till, så att räddningsskottet går fritt.
+    this.blockers = [0, 1].map((side) => {
+      const bl = seg(0, 0, 1, 0, { r: 4, e: 0.45, tag: 'blocker', draw: false });
+      bl.side = side; bl.hx = side ? mirror(20) : 20; bl.hy = 562; bl.k = 0;
+      return bl;
+    });
+    this.blockers.forEach((bl) => this.poseBlocker(bl));
+    W(this.blockers);
     // Räddningsluckor rakt ovanför BAUDIN-texten: ligger längs ytterväggen, roteras in över
     // utbanan när bollen räddats och skjutits upp, och fälls tillbaka efteråt.
     // En boll som landar på en stängd lucka studsas upp igen.
@@ -192,6 +198,7 @@ export class Game {
     this.kickback = true;
     this.gateTimer = 0;
     this.gates.forEach((gt) => { gt.active = false; gt.k = 0; this.poseGate(gt); });
+    this.blockers.forEach((bl) => { bl.k = 0; this.poseBlocker(bl); });
     this.tilt = 0;
     this.tilted = false;
     this.ballSave = 0;
@@ -239,6 +246,15 @@ export class Game {
   magdalena(text) { this.baudin(text, 'magdalena'); }
 
   closeGates(sec = 7) { this.gateTimer = sec; this.flash.gate = this.time; }
+
+  // k = 0: blockeraren snett ner mot utbanan, k = 1: uppvikt längs väggen
+  poseBlocker(bl) {
+    const rest = Math.atan2(38, 20), open = -Math.PI / 2 + 0.08;
+    const a = rest + (open - rest) * bl.k, L = Math.hypot(20, 38);
+    const ex = bl.hx + Math.cos(a) * L * (bl.side ? -1 : 1), ey = bl.hy + Math.sin(a) * L;
+    const s = seg(bl.hx, bl.hy, ex, ey, { oneWay: [bl.side ? -1 : 1, -0.5] });
+    Object.assign(bl, { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, dx: s.dx, dy: s.dy, len2: s.len2, oneWay: s.oneWay });
+  }
 
   // k = 0: luckan står upprätt längs väggen, k = 1: liggande tvärs över utbanan
   poseGate(gt) {
@@ -639,6 +655,15 @@ export class Game {
     if (this.ballSave > 0) this.ballSave -= dt;
     if (this.gateTimer > 0) this.gateTimer -= dt;
     // luckan väntar tills den räddade bollen passerat uppåt, roteras in, och vänds tillbaka när tiden är slut
+    // vänster blockerare: upp direkt vid kickback, ner igen när bollen har passerat
+    {
+      const bl = this.blockers[0];
+      const want = this.time - (this.flash.kickback ?? -9) < 0.7 ? 1 : 0;
+      if (bl.k !== want) {
+        bl.k = want ? Math.min(1, bl.k + dt * 16) : Math.max(0, bl.k - dt * 4);
+        this.poseBlocker(bl);
+      }
+    }
     const gateWant = this.gateTimer > 0 && this.time - (this.flash.gate ?? -9) > 0.35 ? 1 : 0;
     for (const gt of this.gates) {
       if (gt.k === gateWant) continue;

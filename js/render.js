@@ -302,6 +302,18 @@ export class Renderer {
     // stolpar
     for (const p of g.posts) { c.fillStyle = '#ff2d4a'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
 
+    // halvblockerare (den vänstra viks upp vid kickback)
+    for (const bl of g.blockers) {
+      c.save(); c.lineCap = 'round';
+      c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 9;
+      c.beginPath(); c.moveTo(bl.ax + 3, bl.ay + 4); c.lineTo(bl.bx + 3, bl.by + 4); c.stroke();
+      c.strokeStyle = '#ff2d4a'; c.lineWidth = 9;
+      c.beginPath(); c.moveTo(bl.ax, bl.ay); c.lineTo(bl.bx, bl.by); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(bl.ax - 1, bl.ay - 1); c.lineTo(bl.bx - 1, bl.by - 1); c.stroke();
+      c.fillStyle = '#ffcc33'; c.beginPath(); c.arc(bl.hx, bl.hy, 4.5, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
     // räddningsluckor: står längs väggen, roteras in över utbanan efter Baudins räddning
     for (const gt of g.gates) {
       const closing = g.gateTimer > 0;
