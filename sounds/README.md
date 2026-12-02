@@ -8,4 +8,9 @@ Filnamnen `Centerpartiet_Annie_Loof.mp3`, `Internationalen_Socialdemokraternas_J
 
 ## repliker/
 
-Förinspelade pratbubblor, skapade med `python3 tools/repliker.py` (espeak-ng med de fria MBROLA-rösterna sw1 och sw2). Vanliga syntetröster, ingen imitation av riktiga personer. De spelas som vanliga ljud, så de fungerar även i Safari på iPhone där webbläsarens talsyntes ofta är spärrad. Repliker som saknas här läses upp med webbläsarens talsyntes.
+Förinspelade pratbubblor, skapade med `python3 tools/repliker.py` och de fria neurala svenska Piper-rösterna (github.com/rhasspy/piper):
+
+- Mansröster: `sv_SE-nst-medium` (CC0).
+- Kvinnoröster: `sv_SE-alma-medium`, licens CC BY 4.0, tränad på NST-data från Språkbanken. Rösten är ljusad med tonhöjdsförskjutning.
+
+Det är vanliga syntetröster och ingen imitation av riktiga personer. Replikerna spelas som vanliga ljud, så de fungerar även i Safari på iPhone där webbläsarens talsyntes ofta är spärrad. Repliker som saknas här läses upp med webbläsarens talsyntes.

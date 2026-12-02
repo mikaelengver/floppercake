@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
-"""Förinspelar spelets pratbubblor som mp3 (espeak-ng + MBROLA sw1/sw2, ingen imitation).
-Kör: sudo apt install espeak-ng mbrola mbrola-sw1 mbrola-sw2 ffmpeg && python3 tools/repliker.py"""
-import json, re, subprocess, tempfile, os
+"""Förinspelar spelets pratbubblor som mp3 med fria neurala svenska Piper-röster.
+Rösterna är vanliga syntetröster, ingen imitation av riktiga personer.
+
+  pip install piper-tts
+  Ladda ner till tools/rostmodeller/ från huggingface.co/rhasspy/piper-voices (sv/sv_SE/...):
+    sv_SE-nst-medium.onnx(.json)   mansröst, CC0
+    sv_SE-alma-medium.onnx(.json)  kvinnoröst, CC BY 4.0
+  python3 tools/repliker.py [modellmapp]
+Kräver ffmpeg med rubberband."""
+import json, re, subprocess, tempfile, os, sys
 LINES = {
   'baudin': ['BESTÄLL TÅRTAN, VI HAR VUNNIT!', 'JAG RÄDDAR BOLLEN!', 'KICKBACKEN ÄR TÄND!', 'LUGN, JAG FIXAR DET!'],
   'magdalena': ['INGA MINISTERPOSTER TILL V!', 'TACK CENTERN!', 'NU BILDAR VI REGERING!'],
@@ -11,32 +18,49 @@ LINES = {
   'thand-ringqvist': ['DÅ GÅR VI TILL HÖGER!', 'VI BYTER SIDA!'],
   'westerberg': ['VI STÖDJER HÖGERSIDAN!'],
 }
-# röst, espeak-tonhöjd, hastighet, extra tonhöjdsfaktor (ffmpeg)
+# hur raden uttalas, när det skiljer sig från texten i bubblan
+SPOKEN = {
+  'INGA MINISTERPOSTER TILL V!': 'Inga ministerposter till Vänsterpartiet!',
+  'MEN INTE MED SD... VÄL?': 'Men inte med S D... väl?',
+  'KICKBACKEN ÄR TÄND!': 'Kickbäcken är tänd!',
+  'HEMLIGA SAMTAL': 'Hemliga samtal.',
+}
+# modell, tonhöjd (1 = oförändrad), bevara formanter, talhastighet (length scale, >1 = långsammare)
 STYLE = {
-  'baudin': ('mb-sw1', 25, 150, 0.82),
-  'kristersson': ('mb-sw1', 45, 165, 1.0),
-  'magdalena': ('mb-sw2', 40, 160, 0.97),
-  'busch': ('mb-sw2', 60, 175, 1.04),
-  'mohamsson': ('mb-sw2', 55, 150, 1.0),
-  'thand-ringqvist': ('mb-sw2', 50, 180, 1.02),
-  'westerberg': ('mb-sw2', 65, 170, 1.06),
+  'baudin':          ('nst', 0.80, False, 1.08),   # supermörk
+  'kristersson':     ('nst', 1.06, True, 1.00),
+  'magdalena':       ('alma', 1.06, True, 1.00),
+  'busch':           ('alma', 1.16, True, 0.95),
+  'mohamsson':       ('alma', 1.12, True, 1.05),
+  'thand-ringqvist': ('alma', 1.20, True, 0.92),
+  'westerberg':      ('alma', 1.24, True, 0.97),
 }
 def slug(who, text):
   t = re.sub(r'\d+/\d+', '', text.lower())
   t = t.translate(str.maketrans('åäöé', 'aaoe'))
   return who + '_' + re.sub(r'[^a-z0-9]+', '-', t).strip('-')
 here = os.path.dirname(os.path.abspath(__file__))
+models = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, 'rostmodeller')
 out = os.path.join(here, '..', 'sounds', 'repliker')
 os.makedirs(out, exist_ok=True)
 keys = []
 for who, lines in LINES.items():
-  v, p, s, f = STYLE[who]
+  model, pitch, keepf, length = STYLE[who]
   for line in lines:
     k = slug(who, line)
+    text = SPOKEN.get(line) or line.capitalize()
     with tempfile.NamedTemporaryFile(suffix='.wav') as w:
-      subprocess.run(['espeak-ng', '-v', v, '-p', str(p), '-s', str(s), line.lower(), '-w', w.name], check=True)
-      af = f'asetrate=16000*{f},aresample=44100,atempo={1/f:.3f},loudnorm=I=-14' if f != 1 else 'aresample=44100,loudnorm=I=-14'
-      subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w.name, '-af', af, '-ac', '1', '-b:a', '64k', os.path.join(out, k + '.mp3')], check=True)
+      subprocess.run([sys.executable, '-m', 'piper', '-m', os.path.join(models, f'sv_SE-{model}-medium.onnx'),
+                      '-f', w.name, '--length-scale', str(length), '--noise-scale', '0.6', '--noise-w-scale', '0.75'],
+                     input=text.encode(), check=True, capture_output=True)
+      chain = []
+      if pitch != 1:
+        chain.append(f"rubberband=pitch={pitch}:formant={'preserved' if keepf else 'shifted'}:pitchq=quality")
+      # lite närvaro och luft, sedan jämn ljudnivå
+      chain += ['highpass=f=70', 'equalizer=f=3500:t=q:w=1.2:g=2.5', 'highshelf=f=8000:g=2' if model == 'alma' else 'highshelf=f=8000:g=0.5',
+                'aresample=44100', 'loudnorm=I=-15:TP=-1.5']
+      subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w.name, '-af', ','.join(chain), '-ac', '1', '-b:a', '80k',
+                      os.path.join(out, k + '.mp3')], check=True)
     keys.append(k)
 json.dump(keys, open(os.path.join(out, 'index.json'), 'w'), ensure_ascii=False, indent=0)
 print(len(keys), 'repliker')
