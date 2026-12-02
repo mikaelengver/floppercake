@@ -10,6 +10,7 @@ export const TW = 480, TH = 900;           // bordets storlek i världsenheter
 export const LANE_X = 425;                  // skjutarbanans innervägg
 export const PLUNGER_Y = 872;               // skjutarens överkant i vila
 const CAKE_HITS = 12;
+const GATE_Y = 690, GATE_LEN = 31;
 const CAKE_PENALTY = 8;
 export const MAJORITY = 175;
 export const START_MANDATES = 0;
@@ -53,14 +54,19 @@ export class Game {
     W(polyline([[55, 628], [55, 745], [138, 790]], { r: 3, e: 0.3, tag: 'guide' }));
     W(polyline([[mirror(55), 628], [mirror(55), 745], [mirror(138), 790]], { r: 3, e: 0.3, tag: 'guide' }));
     // Halva blockerare ovanför utbanorna ("Magdalenas skydd")
-    W(seg(20, 562, 40, 600, { r: 4, e: 0.45, tag: 'blocker' }));
-    W(seg(mirror(20), 562, mirror(40), 600, { r: 4, e: 0.45, tag: 'blocker' }));
-    // Räddningsgrindar som fälls in tillfälligt efter Baudins räddning (släpper igenom bollen underifrån)
-    this.gates = [
-      seg(40, 600, 55, 626, { r: 4, e: 0.45, oneWay: [0.5, -1], tag: 'gate', draw: false }),
-      seg(mirror(40), 600, mirror(55), 626, { r: 4, e: 0.45, oneWay: [-0.5, -1], tag: 'gate', draw: false }),
-    ];
-    this.gates.forEach((gt) => (gt.active = false));
+    // envägs: stoppar bollar ovanifrån men släpper igenom Baudins räddningsskott underifrån
+    W(seg(20, 562, 40, 600, { r: 4, e: 0.45, tag: 'blocker', oneWay: [1, -0.5] }));
+    W(seg(mirror(20), 562, mirror(40), 600, { r: 4, e: 0.45, tag: 'blocker', oneWay: [-1, -0.5] }));
+    // Räddningsluckor rakt ovanför BAUDIN-texten: ligger längs ytterväggen, roteras in över
+    // utbanan när bollen räddats och skjutits upp, och fälls tillbaka efteråt.
+    // En boll som landar på en stängd lucka studsas upp igen.
+    const gateHit = (b) => { if (b.vy > -900) { b.vy = -1050; b.vx = b.x < TW / 2 ? 30 : -30; sfx.eject(); } };
+    this.gates = [0, 1].map((side) => {
+      const g = seg(0, 0, 1, 0, { r: 4, e: 0.45, oneWay: [0, -1], tag: 'gate', draw: false, onHit: gateHit });
+      g.side = side; g.hx = side ? mirror(24) : 24; g.hy = GATE_Y; g.k = 0;
+      return g;
+    });
+    this.gates.forEach((gt) => { gt.active = false; this.poseGate(gt); });
     W(this.gates);
     // Slangbellor
     const slingHit = (b, sp, kicked, s) => { if (kicked) this.onSling(s); };
@@ -185,7 +191,7 @@ export class Game {
     this.rightTargets.forEach((t) => (t.lit = false));
     this.kickback = true;
     this.gateTimer = 0;
-    this.gates.forEach((gt) => (gt.active = false));
+    this.gates.forEach((gt) => { gt.active = false; gt.k = 0; this.poseGate(gt); });
     this.tilt = 0;
     this.tilted = false;
     this.ballSave = 0;
@@ -232,7 +238,15 @@ export class Game {
   baudin(text, who = 'baudin') { this.flash.baudin = this.time; this.leftWho = who; this.baudinText = text; say(text, who); }
   magdalena(text) { this.baudin(text, 'magdalena'); }
 
-  closeGates(sec = 7) { this.gateTimer = sec; this.flash.gate = this.time; this.gates.forEach((gt) => (gt.active = true)); }
+  closeGates(sec = 7) { this.gateTimer = sec; this.flash.gate = this.time; }
+
+  // k = 0: luckan står upprätt längs väggen, k = 1: liggande tvärs över utbanan
+  poseGate(gt) {
+    const a = -Math.PI / 2 * (1 - gt.k) + 0.12 * gt.k;
+    const ex = gt.hx + Math.cos(a) * GATE_LEN * (gt.side ? -1 : 1), ey = gt.hy + Math.sin(a) * GATE_LEN;
+    const s = seg(gt.hx, gt.hy, ex, ey, { oneWay: [0, -1] });
+    Object.assign(gt, { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, dx: s.dx, dy: s.dy, len2: s.len2, oneWay: s.oneWay });
+  }
 
   // En högerpolitiker glider in från höger med pratbubbla
   rightSpeaker(who, text) { this.flash.right = this.time; this.rightWho = who; this.rightText = text; sfx.politician(who); say(text, who); }
@@ -623,7 +637,15 @@ export class Game {
       if (this.cakeTimer <= 0) { this.bumperHits = 0; this.dmd.show('TÅRTAN ÄR SLUT', 'VALRESULTATET DRÖJER...', 2.2); }
     }
     if (this.ballSave > 0) this.ballSave -= dt;
-    if (this.gateTimer > 0) { this.gateTimer -= dt; if (this.gateTimer <= 0) this.gates.forEach((gt) => (gt.active = false)); }
+    if (this.gateTimer > 0) this.gateTimer -= dt;
+    // luckan väntar tills den räddade bollen passerat uppåt, roteras in, och vänds tillbaka när tiden är slut
+    const gateWant = this.gateTimer > 0 && this.time - (this.flash.gate ?? -9) > 0.35 ? 1 : 0;
+    for (const gt of this.gates) {
+      if (gt.k === gateWant) continue;
+      gt.k = gateWant ? Math.min(1, gt.k + dt * 5) : Math.max(0, gt.k - dt * 3);
+      this.poseGate(gt);
+      gt.active = gt.k > 0.85;
+    }
     if (this.vResetTimer > 0) {
       this.vResetTimer -= dt;
       if (this.vResetTimer <= 0) this.vTargets.forEach((t) => { t.down = false; t.active = true; });

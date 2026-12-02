@@ -302,15 +302,23 @@ export class Renderer {
     // stolpar
     for (const p of g.posts) { c.fillStyle = '#ff2d4a'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
 
-    // räddningsgrindar (fälls in efter Baudins räddning)
+    // räddningsluckor: står längs väggen, roteras in över utbanan efter Baudins räddning
     for (const gt of g.gates) {
-      if (!gt.active) continue;
-      const e = t - (g.flash.gate || 0), k = Math.min(1, e / 0.2);
-      const ex = gt.ax + (gt.bx - gt.ax) * k, ey = gt.ay + (gt.by - gt.ay) * k;
-      c.strokeStyle = g.gateTimer < 2 && !blink(6) ? '#7a0a18' : '#ff2d4a'; c.lineWidth = 8; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(gt.ax, gt.ay); c.lineTo(ex, ey); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(gt.ax - 1, gt.ay - 1); c.lineTo(ex - 1, ey - 1); c.stroke();
+      const closing = g.gateTimer > 0;
+      c.save();
+      c.fillStyle = '#ffcc33'; c.beginPath(); c.arc(gt.hx, gt.hy, 4.5, 0, Math.PI * 2); c.fill();
+      if (gt.k > 0.02 || closing) {
+        if (gt.k > 0.5) { c.shadowColor = '#ff2d4a'; c.shadowBlur = 14 * gt.k; }
+        c.strokeStyle = closing && g.gateTimer < 2 && !blink(6) ? '#7a0a18' : '#ff2d4a'; c.lineWidth = 8; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(gt.ax, gt.ay); c.lineTo(gt.bx, gt.by); c.stroke();
+        c.shadowBlur = 0;
+        c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(gt.ax, gt.ay - 2); c.lineTo(gt.bx, gt.by - 2); c.stroke();
+      } else {
+        c.strokeStyle = 'rgba(160,20,35,0.9)'; c.lineWidth = 6; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(gt.ax, gt.ay); c.lineTo(gt.bx, gt.by); c.stroke();
+      }
+      c.restore();
     }
     const px = (this.tilt || 0) * 9;
     c.save(); c.translate(px, 0);
