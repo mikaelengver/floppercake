@@ -54,9 +54,13 @@ export class Renderer {
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const w = window.innerWidth, h = window.innerHeight;
-    const s = Math.min(w / VIEW_W, h / VIEW_H);
+    // Fyll skärmens bredd; bordet scrollar i höjdled med en kamera som följer bollen.
+    // På breda skärmar begränsas skalan så att minst ~600 enheter av bordet syns.
+    const s = Math.min(w / VIEW_W, h / (DMD_H + 600));
     this.scale = s; this.dpr = dpr;
-    const cw = Math.floor(VIEW_W * s), ch = Math.floor(VIEW_H * s);
+    const cw = Math.floor(VIEW_W * s), ch = Math.floor(Math.min(h, VIEW_H * s));
+    this.vis = ch / s - DMD_H;                       // synlig bordshöjd i världsenheter
+    if (this.camY === undefined) this.camY = Math.max(0, TH - this.vis);
     this.canvas.style.width = cw + 'px'; this.canvas.style.height = ch + 'px';
     this.canvas.width = Math.floor(cw * dpr); this.canvas.height = Math.floor(ch * dpr);
     this.bg.width = Math.floor(TW * s * dpr); this.bg.height = Math.floor(TH * s * dpr);
@@ -159,15 +163,37 @@ export class Renderer {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#0b0405'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     // DMD
-    c.setTransform(s, 0, 0, s, 0, 0);
     c.imageSmoothingEnabled = true;
-    c.fillStyle = '#000'; c.fillRect(0, 0, VIEW_W, DMD_H);
-    c.drawImage(g.dmd.render(), 0, 0, VIEW_W, DMD_H);
+    // Kamera: följ den lägsta bollen (den som är närmast att gå förlorad)
+    const now = performance.now(), dt = Math.min(0.05, (now - (this.lastDraw || now)) / 1000); this.lastDraw = now;
+    const maxCam = Math.max(0, TH - this.vis);
+    let target = maxCam;
+    if (g.state === 'playing' && g.balls.length) {
+      const by = Math.max(...g.balls.map((b) => b.y));
+      target = by - this.vis * 0.62;
+    }
+    target = Math.max(0, Math.min(maxCam, target));
+    this.camY += (target - this.camY) * Math.min(1, dt * 5);
+    // parallax från telefonens lutning
+    this.tilt = (this.tilt || 0) + ((this.tiltTarget || 0) - (this.tilt || 0)) * Math.min(1, dt * 6);
     // Bord (med skakning)
     const sh = g.shake;
-    c.setTransform(s, 0, 0, s, sh.x * s, (DMD_H + sh.y) * s);
+    c.save();
+    c.setTransform(s, 0, 0, s, 0, 0);
+    c.beginPath(); c.rect(0, DMD_H, VIEW_W, this.vis); c.clip();
+    c.setTransform(s, 0, 0, s, sh.x * s, (DMD_H - this.camY + sh.y) * s);
     c.drawImage(this.bg, 0, 0, TW, TH);
     this.drawDynamic(c);
+    c.restore();
+    // DMD överst (ritas sist så att inget hamnar ovanpå)
+    c.setTransform(s, 0, 0, s, 0, 0);
+    c.fillStyle = '#000'; c.fillRect(0, 0, VIEW_W, DMD_H);
+    c.drawImage(g.dmd.render(), 0, 0, VIEW_W, DMD_H);
+    // scrollindikator när hela bordet inte får plats
+    if (maxCam > 1) {
+      const vh = this.vis, barH = vh * (vh / TH), barY = DMD_H + (this.camY / TH) * vh;
+      c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(VIEW_W - 4, barY, 3, barH);
+    }
   }
 
   drawDynamic(c) {
@@ -175,6 +201,7 @@ export class Renderer {
     const blink = (rate = 4) => Math.floor(t * rate) % 2 === 0;
     const recent = (k, d = 0.15) => g.flash[k] !== undefined && t - g.flash[k] < d;
 
+    this.drawLights(c, t);
     // riksdagsplatser
     for (let i = 0; i < SEATS.length; i++) {
       const p = SEATS[i];
@@ -276,8 +303,11 @@ export class Renderer {
       c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(gt.ax - 1, gt.ay - 1); c.lineTo(ex - 1, ey - 1); c.stroke();
     }
-    this.drawRamp(c, blink, recent);
-    this.drawLoop(c, blink, recent);
+    const px = (this.tilt || 0) * 9;
+    c.save(); c.translate(px, 0);
+    this.drawRamp(c, blink, recent, px);
+    this.drawLoop(c, blink, recent, px);
+    c.restore();
     this.drawRightTargets(c, blink, recent);
     // SD-bumpern med Denice Westerberg
     {
@@ -322,12 +352,14 @@ export class Renderer {
         c.fillStyle = `rgba(255,255,255,${0.04 * i})`;
         c.beginPath(); c.arc(x, y, b.r * 0.8, 0, Math.PI * 2); c.fill();
       }
-      const br = b.ramp ? b.r * 1.25 : b.r, sh = b.ramp ? 9 : 3;
+      const br = b.ramp ? b.r * 1.25 : b.r, sh = b.ramp ? 9 : 3, bx = b.x + (b.ramp ? px : 0), by = b.y;
       c.fillStyle = 'rgba(0,0,0,0.35)';
-      c.beginPath(); c.arc(b.x + sh, b.y + sh + 1, br, 0, Math.PI * 2); c.fill();
-      const bg = c.createRadialGradient(b.x - 3, b.y - 4, 1, b.x, b.y, br);
+      c.beginPath(); c.arc(b.x + sh, by + sh + 1, br, 0, Math.PI * 2); c.fill();
+      const bg = c.createRadialGradient(bx - 3, by - 4, 1, bx, by, br);
       bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, '#d8dbe3'); bg.addColorStop(1, '#5d6270');
-      c.fillStyle = bg; c.beginPath(); c.arc(b.x, b.y, br, 0, Math.PI * 2); c.fill();
+      c.fillStyle = bg; c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.fill();
+      // reflex av bordets ljus i kulan
+      c.fillStyle = 'rgba(255,90,110,0.35)'; c.beginPath(); c.arc(bx + br * 0.35, by + br * 0.4, br * 0.35, 0, Math.PI * 2); c.fill();
     }
 
     // poängpopups
@@ -338,6 +370,10 @@ export class Renderer {
     }
     c.globalAlpha = 1;
 
+    this.drawVignette(c);
+    // Stora händelsebilder centreras där kameran tittar
+    const ov = Math.max(-200, Math.min(TH - 680, (this.camY || 0) + (this.vis || TH) / 2 - 460));
+    c.save(); c.translate(0, ov);
     // Magdalena kliver fram när regeringen bildas
     if (this.img.mBody && g.flash.gov !== undefined && t - g.flash.gov < 3.5) {
       const k = Math.min(1, (t - g.flash.gov) / 0.4);
@@ -361,17 +397,20 @@ export class Renderer {
         c.strokeText('TÅRTKALAS!', 222.5, 338); c.fillText('TÅRTKALAS!', 222.5, 338);
       }
     }
-    // Högerpolitiker glider in nere till höger
+    c.restore();
+    const top = this.camY || 0;
+    // Högerpolitiker glider in uppe till höger
     const rightGovShowing = g.flash.rightGov !== undefined && t - g.flash.rightGov < 3.5;
     if (!rightGovShowing && g.flash.right !== undefined && t - g.flash.right < 2.4 && !(g.flash.gov !== undefined && t - g.flash.gov < 3.5)) {
       const e = t - g.flash.right;
       const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
       const p = POLITICIANS[g.rightWho] || POLITICIANS.kristersson;
-      const r = 42, x = 375, y = -70 + slide * 140;
+      const r = 42, x = 375, y = top - 70 + slide * 140;
       badge(c, x, y, r, p, this.img[g.rightWho]);
       if (slide > 0.9) speechLeft(c, x - r - 8, y + 28, g.rightText || '');
     }
     // Regeringen Kristersson: alla fyra partiledare
+    c.save(); c.translate(0, ov);
     if (g.flash.rightGov !== undefined && t - g.flash.rightGov < 3.5) {
       const k = Math.min(1, (t - g.flash.rightGov) / 0.4);
       c.fillStyle = `rgba(0,10,40,${0.6 * k})`; c.fillRect(20, 250, 405, 420);
@@ -384,14 +423,15 @@ export class Renderer {
       c.font = 'bold 13px Arial'; c.fillStyle = '#fff';
       c.fillText('med stöd av SD, efter hemliga samtal på Stureplan', 222.5, 585);
     }
+    c.restore();
     // Baudin dyker upp nere till vänster vid sina händelser
     const govShowing = g.flash.gov !== undefined && t - g.flash.gov < 3.5;
     if (this.img.bBody && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
       const e = t - g.flash.baudin;
       const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
       const h = 160, w = h * this.img.bBody.width / this.img.bBody.height;
-      const x = 30, y = -h + slide * (h + 25);
-      c.save(); c.beginPath(); c.rect(20, 0, TW, TH); c.clip();
+      const x = 30, y = top - h + slide * (h + 25);
+      c.save(); c.beginPath(); c.rect(20, top, TW, TH); c.clip();
       c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14;
       c.drawImage(this.img.bBody, x, y, w, h);
       c.restore();
@@ -400,10 +440,70 @@ export class Renderer {
     if (g.tilted && blink(2)) {
       c.font = 'bold 72px Arial'; c.fillStyle = 'rgba(255,220,0,0.85)';
       c.strokeStyle = '#000'; c.lineWidth = 4;
-      c.strokeText('TILT', 222.5, 520); c.fillText('TILT', 222.5, 520);
+      const ty = top + (this.vis || TH) / 2;
+      c.strokeText('TILT', 222.5, ty); c.fillText('TILT', 222.5, ty);
     }
   }
 }
+
+// ---------- Ljussättning ----------
+let GLOW = null;
+function glowSprite() {
+  if (GLOW) return GLOW;
+  GLOW = document.createElement('canvas'); GLOW.width = GLOW.height = 64;
+  const g = GLOW.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,230,180,0.6)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return GLOW;
+}
+const ARCH_BULBS = Array.from({ length: 34 }, (_, i) => {
+  const a = Math.PI + 0.12 + (Math.PI - 0.24) * (i / 33);
+  return [240 + Math.cos(a) * 211, 240 + Math.sin(a) * 211];
+});
+const SIDE_BULBS = [...Array.from({ length: 9 }, (_, i) => [27, 270 + i * 34]), ...Array.from({ length: 9 }, (_, i) => [418, 300 + i * 32])];
+
+Renderer.prototype.drawLights = function (c, t) {
+  const g = this.game;
+  const glow = glowSprite();
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  // två svepande strålkastare över bordet
+  for (const [ox, oy, sp, col] of [[222, 420, 0.35, 'rgba(255,170,120,0.16)'], [222, 620, -0.27, 'rgba(140,170,255,0.12)']]) {
+    const x = ox + Math.sin(t * sp * 2) * 150, y = oy + Math.cos(t * sp * 1.3) * 120;
+    const gr = c.createRadialGradient(x, y, 0, x, y, 170);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(x - 170, y - 170, 340, 340);
+  }
+  // jagande glödlampor längs valvet: snabbare under multiball och tårtkalas
+  const speed = g.balls.length > 1 || g.cakeTimer > 0 ? 18 : 7;
+  const head = (t * speed) % ARCH_BULBS.length;
+  ARCH_BULBS.forEach(([x, y], i) => {
+    const d = (head - i + ARCH_BULBS.length) % ARCH_BULBS.length;
+    const on = Math.max(0.18, 1 - d / 6);
+    c.globalAlpha = on * 0.9;
+    c.drawImage(glow, x - 9, y - 9, 18, 18);
+  });
+  // sidolampor som pulserar i S-rött respektive högerblått efter vem som leder
+  const lead = g.mandates - g.rightMandates;
+  SIDE_BULBS.forEach(([x, y], i) => {
+    const left = i < 9;
+    const pulse = 0.35 + 0.35 * Math.sin(t * 4 + i * 0.7);
+    c.globalAlpha = Math.max(0.1, pulse + (left ? lead : -lead) / 120);
+    c.drawImage(glow, x - 7, y - 7, 14, 14);
+  });
+  // ljusblixt när något träffas
+  const hit = Object.entries(g.flash).some(([k, v]) => /bumper|sling|rt|sd|v\d/.test(k) && t - v < 0.08);
+  if (hit) { c.globalAlpha = 0.07; c.fillStyle = '#fff'; c.fillRect(0, 0, TW, TH); }
+  c.restore();
+};
+
+Renderer.prototype.drawVignette = function (c) {
+  const top = this.camY || 0, vis = this.vis || TH;
+  const cy = top + vis / 2;
+  const gr = c.createRadialGradient(222, cy, vis * 0.3, 222, cy, vis * 0.75);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.38)');
+  c.fillStyle = gr; c.fillRect(0, top, TW, vis);
+};
 
 Renderer.prototype.drawRightTargets = function (c, blink, recent) {
   const g = this.game;
@@ -426,9 +526,9 @@ Renderer.prototype.drawRightTargets = function (c, blink, recent) {
   c.fillText('TIDÖPARTIERNA', 0, -16); c.restore();
 };
 
-Renderer.prototype.drawLoop = function (c, blink, recent) {
+Renderer.prototype.drawLoop = function (c, blink, recent, px = 0) {
   const g = this.game, r = g.loop;
-  drawTube(c, r.path, { tint: recent('loop', 0.5) ? 'rgba(255,230,150,0.5)' : 'rgba(60,100,220,0.28)', rail: ['#7a5a12', '#ffe08a'], width: 26 });
+  drawTube(c, r.path, { tint: recent('loop', 0.5) ? 'rgba(255,230,150,0.5)' : 'rgba(60,100,220,0.28)', rail: ['#7a5a12', '#ffe08a'], width: 26, px });
   // champagneglas i loopen
   c.save(); c.translate(352, 292);
   c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,215,120,0.85)';
@@ -445,9 +545,9 @@ Renderer.prototype.drawLoop = function (c, blink, recent) {
   c.fillText('STUREPLAN', ax, m.y1 + 55);
 };
 
-Renderer.prototype.drawRamp = function (c, blink, recent) {
+Renderer.prototype.drawRamp = function (c, blink, recent, px = 0) {
   const g = this.game, r = g.ramp, p = r.path;
-  drawTube(c, p, { tint: recent('ramp', 0.5) ? 'rgba(255,220,120,0.5)' : 'rgba(255,255,255,0.2)', rail: ['#5a5f6a', '#f4f6fb'], width: 28 });
+  drawTube(c, p, { tint: recent('ramp', 0.5) ? 'rgba(255,220,120,0.5)' : 'rgba(255,255,255,0.2)', rail: ['#5a5f6a', '#f4f6fb'], width: 28, px });
   // mynning
   const m = r.mouth;
   c.fillStyle = 'rgba(255,255,255,0.85)';
@@ -490,7 +590,8 @@ function drawTube(c, p, o) {
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
   // mjuk skugga som faller ned till höger (banan ligger högt)
-  for (const [k, a] of [[14, 0.06], [10, 0.08], [7, 0.1]]) { c.strokeStyle = `rgba(0,0,0,${a})`; c.lineWidth = w + k; path(9, 13); c.stroke(); }
+  const sx = 9 - (o.px || 0) * 1.6, sy = 13;
+  for (const [k, a] of [[14, 0.06], [10, 0.08], [7, 0.1]]) { c.strokeStyle = `rgba(0,0,0,${a})`; c.lineWidth = w + k; path(sx, sy); c.stroke(); }
   // stolpar ned till bordet
   let acc = 0;
   for (let i = 1; i < p.length; i++) {
@@ -498,8 +599,8 @@ function drawTube(c, p, o) {
     if (acc > 75) {
       acc = 0;
       const [x, y] = p[i];
-      c.strokeStyle = '#3a3d44'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 9, y + 13); c.lineTo(x, y); c.stroke();
-      c.strokeStyle = '#9aa0ab'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 8, y + 13); c.lineTo(x - 1, y); c.stroke();
+      c.strokeStyle = '#3a3d44'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + sx, y + sy); c.lineTo(x, y); c.stroke();
+      c.strokeStyle = '#9aa0ab'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + sx - 1, y + sy); c.lineTo(x - 1, y); c.stroke();
     }
   }
   // plastbotten

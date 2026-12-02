@@ -760,7 +760,9 @@ export class Game {
     this.dmd.clear();
     this.dmd.show('SLUTRÄKNAT', fmt(this.score), 3, { prio: 2 });
     if (isHigh) this.dmd.show('NYTT REKORD!', fmt(this.score), 3, { prio: 2, flash: true });
-    this.dmd.show(this.governments > 0 ? 'REGERINGAR: ' + this.governments : 'INGEN REGERING', this.governments > 0 ? 'BRA JOBBAT!' : 'TÅRTAN VAR FÖR TIDIG...', 999, { prio: 0 });
+    const g = this.governments, rg = this.rightGovernments;
+    this.dmd.show('REGERINGAR S ' + g + ' M ' + rg,
+      g > rg ? 'BRA JOBBAT!' : (rg > g ? 'HÖGERN VANN...' : (g ? 'OAVGJORT' : 'TÅRTAN VAR FÖR TIDIG...')), 999, { prio: 0 });
     if (this.onGameOver) this.onGameOver(isHigh);
   }
 

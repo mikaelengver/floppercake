@@ -26,7 +26,8 @@ updateMuteBtn();
 game.onGameOver = (isHigh) => {
   setTimeout(() => {
     finalEl.innerHTML = `Slutpoäng: <b>${fmt(game.score)}</b>${isHigh ? ' &mdash; nytt rekord!' : ''}<br>` +
-      `Regeringar bildade: <b>${game.governments}</b> &middot; Rekord: <b>${fmt(game.highScore)}</b>`;
+      `Regeringen Andersson: <b>${game.governments}</b> &middot; Regeringen Kristersson: <b>${game.rightGovernments}</b><br>` +
+      `Rekord: <b>${fmt(game.highScore)}</b>`;
     finalEl.hidden = false;
     startBtn.textContent = 'Spela igen';
     overlay.hidden = false;
@@ -37,6 +38,7 @@ game.onGameOver = (isHigh) => {
 startBtn.addEventListener('click', async () => {
   initAudio();
   settings.motion = motionChk.checked; saveSettings();
+  enableTilt();
   if (settings.motion) await enableMotion();
   overlay.hidden = true;
   game.startGame();
@@ -130,7 +132,35 @@ async function enableMotion() {
   } catch { motionStatus.textContent = 'Kunde inte fråga om rörelsesensorn.'; }
   if (!motionOn) window.addEventListener('devicemotion', onMotion);
   motionOn = true;
+  enableTilt();
 }
+
+// ---------- Parallax: vrid telefonen vänster-höger så rör sig ramperna ----------
+let tiltOn = false, tiltBase = null;
+async function enableTilt() {
+  if (tiltOn || typeof DeviceOrientationEvent === 'undefined') return;
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    }
+  } catch { return; }
+  tiltOn = true;
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null) return;
+    const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0);
+    let v = e.gamma;
+    if (ang === 90) v = e.beta; else if (ang === -90 || ang === 270) v = -e.beta; else if (ang === 180) v = -e.gamma;
+    // långsamt glidande nolläge: så som man håller telefonen = rakt
+    if (tiltBase === null) tiltBase = v;
+    tiltBase += (v - tiltBase) * 0.01;
+    renderer.tiltTarget = Math.max(-1, Math.min(1, (v - tiltBase) / 20));
+  });
+}
+// dator: musen ger lite parallax
+window.addEventListener('mousemove', (e) => {
+  if (tiltOn) return;
+  renderer.tiltTarget = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
+});
 function onMotion(e) {
   if (!settings.motion || game.state !== 'playing' || paused) return;
   let ax, ay;
