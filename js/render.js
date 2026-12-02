@@ -96,8 +96,7 @@ export class Renderer {
     // skjutarbanan
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(LANE_X, 250, 460 - LANE_X, TH);
     // ros
-    if (this.img.mFace) drawPortrait(c, this.img.mFace, 222.5, 462, 46, 'STATSMINISTERKANDIDAT');
-    else drawRose(c, 222.5, 455, 1.15);
+    if (!this.img.mFace) drawRose(c, 222.5, 455, 1.15);
     // texter
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,240,220,0.9)';
@@ -202,6 +201,16 @@ export class Renderer {
     const recent = (k, d = 0.15) => g.flash[k] !== undefined && t - g.flash[k] < d;
 
     this.drawLights(c, t);
+    // Statsministerkandidaten: den som leder mandatfördelningen just nu
+    {
+      const rightLeads = g.rightMandates > g.mandates;
+      if (this.leaderRight !== rightLeads) { this.leaderRight = rightLeads; this.leaderSwap = t; }
+      const k = this.leaderSwap === undefined ? 1 : Math.min(1, (t - this.leaderSwap) / 0.5);
+      const r = 46 * (0.6 + 0.4 * (k < 1 ? Math.abs(Math.cos(k * Math.PI)) : 1));
+      const showRight = k < 0.5 ? !rightLeads : rightLeads;
+      const img = showRight ? this.img.kristersson : this.img.mFace;
+      if (img) drawPortrait(c, img, 222.5, 462, r, 'STATSMINISTERKANDIDAT', showRight ? '#1b49dd' : '#e8112d');
+    }
     // riksdagsplatser
     for (let i = 0; i < SEATS.length; i++) {
       const p = SEATS[i];
@@ -426,14 +435,15 @@ export class Renderer {
     c.restore();
     // Baudin dyker upp nere till vänster vid sina händelser
     const govShowing = g.flash.gov !== undefined && t - g.flash.gov < 3.5;
-    if (this.img.bBody && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
+    const leftImg = g.leftWho === 'magdalena' ? this.img.mBody : this.img.bBody;
+    if (leftImg && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
       const e = t - g.flash.baudin;
       const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
-      const h = 160, w = h * this.img.bBody.width / this.img.bBody.height;
-      const x = 30, y = top - h + slide * (h + 25);
+      const h = g.leftWho === 'magdalena' ? 110 : 160, w = h * leftImg.width / leftImg.height;
+      const x = g.leftWho === 'magdalena' ? 22 : 30, y = top - h + slide * (h + 25);
       c.save(); c.beginPath(); c.rect(20, top, TW, TH); c.clip();
       c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14;
-      c.drawImage(this.img.bBody, x, y, w, h);
+      c.drawImage(leftImg, x, y, w, h);
       c.restore();
       if (slide > 0.9) speech(c, x + w - 14, y + 30, g.baudinText || 'BAUDIN HÄR!');
     }
@@ -689,11 +699,11 @@ function speech(c, x, y, text) {
   c.restore();
 }
 
-function drawPortrait(c, img, x, y, r, caption) {
+function drawPortrait(c, img, x, y, r, caption, col = '#e8112d') {
   c.save();
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(x + 4, y + 5, r + 5, 0, Math.PI * 2); c.fill();
   c.fillStyle = '#ffcc33'; c.beginPath(); c.arc(x, y, r + 5, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#e8112d'; c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill();
+  c.fillStyle = col; c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
   // beskär till kvadrat runt bildens övre mitt (där ansiktet brukar vara)
   const side = Math.min(img.width, img.height);
@@ -703,7 +713,7 @@ function drawPortrait(c, img, x, y, r, caption) {
   c.save();
   c.font = `bold ${Math.max(8, Math.round(r / 5))}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const w = c.measureText(caption).width + 12, h = Math.max(12, r / 3.5);
-  c.fillStyle = '#e8112d'; c.fillRect(x - w / 2, y + r - h / 2, w, h);
+  c.fillStyle = col; c.fillRect(x - w / 2, y + r - h / 2, w, h);
   c.fillStyle = '#fff'; c.fillText(caption, x, y + r + 1);
   c.restore();
 }

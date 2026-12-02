@@ -195,33 +195,45 @@ export const music = {
   },
 };
 
-// ---------- Upplästa repliker (webbläsarens talsyntes, svensk röst om den finns) ----------
-// Varje person får en egen tonhöjd och takt; det är en vanlig syntetröst, ingen imitation.
+// ---------- Upplästa pratbubblor (webbläsarens talsyntes, svensk röst om den finns) ----------
+// Varje person får kvinno- eller mansröst, egen tonhöjd och takt. Vanliga syntetröster, ingen imitation.
 const VOICE_STYLE = {
-  baudin: { pitch: 0.8, rate: 1.1 },
-  kristersson: { pitch: 0.7, rate: 0.95 },
-  busch: { pitch: 1.3, rate: 1.05 },
-  mohamsson: { pitch: 1.15, rate: 0.9 },
-  'thand-ringqvist': { pitch: 1.2, rate: 1.15 },
-  westerberg: { pitch: 1.4, rate: 1.1 },
+  baudin: { g: 'm', pitch: 0.35, rate: 0.85 },          // supermörk
+  magdalena: { g: 'f', pitch: 0.95, rate: 1.0 },
+  kristersson: { g: 'm', pitch: 0.8, rate: 0.95 },
+  busch: { g: 'f', pitch: 1.25, rate: 1.08 },
+  mohamsson: { g: 'f', pitch: 1.1, rate: 0.92 },
+  'thand-ringqvist': { g: 'f', pitch: 1.15, rate: 1.12 },
+  westerberg: { g: 'f', pitch: 1.35, rate: 1.1 },
 };
-let svVoices = null;
+const MALE = /oskar|mattias|bengt|erik|nils|lars|anders|magnus|karl|johan|\bmale|\bman\b|herr/i;
+const FEMALE = /alva|klara|sofie|hedvig|astrid|elsa|ingrid|female|kvinna|google/i;
+let voices = null;
 function pickVoices() {
-  if (!('speechSynthesis' in window)) return [];
-  const all = speechSynthesis.getVoices();
-  const sv = all.filter((v) => /^sv/i.test(v.lang));
-  return sv.length ? sv : [];
+  if (!('speechSynthesis' in window)) return null;
+  const sv = speechSynthesis.getVoices().filter((v) => /^sv/i.test(v.lang));
+  if (!sv.length) return null;
+  const m = sv.filter((v) => MALE.test(v.name));
+  const f = sv.filter((v) => !MALE.test(v.name));
+  return { m, f: f.length ? f : sv, all: sv };
 }
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { voices = pickVoices(); });
 export function say(text, who) {
   if (audio.muted || !('speechSynthesis' in window)) return;
-  if (!svVoices || !svVoices.length) svVoices = pickVoices();
+  if (!voices) voices = pickVoices();
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/\d+\/\d+/, ''));
     u.lang = 'sv-SE';
-    const st = VOICE_STYLE[who] || { pitch: 1, rate: 1 };
-    u.pitch = st.pitch; u.rate = st.rate; u.volume = 0.9;
-    if (svVoices.length) u.voice = svVoices[Math.abs(hash(who)) % svVoices.length];
+    const st = VOICE_STYLE[who] || { g: 'f', pitch: 1, rate: 1 };
+    let pitch = st.pitch;
+    if (voices) {
+      const list = st.g === 'm' && voices.m.length ? voices.m : voices.f;
+      u.voice = list[Math.abs(hash(who)) % list.length];
+      // ingen mansröst installerad: sänk en kvinnoröst kraftigt
+      if (st.g === 'm' && !voices.m.length) pitch = Math.max(0.05, pitch - 0.35);
+    } else if (st.g === 'm') pitch = Math.max(0.05, pitch - 0.35);
+    u.pitch = pitch; u.rate = st.rate; u.volume = 1;
     speechSynthesis.speak(u);
   } catch { /* talsyntes saknas */ }
 }

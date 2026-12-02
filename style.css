@@ -26,7 +26,12 @@ canvas { display: block; touch-action: none; }
   box-shadow: 0 0 40px rgba(232,17,45,0.4);
 }
 .logo { width: 170px; max-width: 60%; display: block; margin: 0 auto 6px; }
-.hero { height: 130px; display: block; margin: 0 auto -6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); }
+.hero-wrap { position: relative; width: 200px; margin: 0 auto -6px; }
+.cake { position: absolute; width: 74px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); animation: wobble 2.4s ease-in-out infinite; }
+.cake-l { left: -26px; top: 74px; }
+.cake-r { right: -26px; top: 72px; animation-delay: -1.2s; }
+@keyframes wobble { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
+.hero { width: 200px; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); }
 h1 {
   margin: 6px 0 0; font-size: 38px; letter-spacing: 1px; color: #ffcc33;
   text-shadow: 0 3px 0 #7a0612, 0 0 18px rgba(255,140,0,0.5);

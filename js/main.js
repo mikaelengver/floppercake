@@ -13,6 +13,7 @@ const motionChk = document.getElementById('motion');
 const motionStatus = document.getElementById('motion-status');
 
 const game = new Game();
+window.game = game; // för felsökning i konsolen
 const renderer = new Renderer(canvas, game);
 window.__game = game; // för felsökning och automatiska tester
 

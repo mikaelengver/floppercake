@@ -9,6 +9,8 @@ import { sfx, playSample, music, say } from './audio.js';
 export const TW = 480, TH = 900;           // bordets storlek i världsenheter
 export const LANE_X = 425;                  // skjutarbanans innervägg
 export const PLUNGER_Y = 872;               // skjutarens överkant i vila
+const CAKE_HITS = 12;
+const CAKE_PENALTY = 8;
 export const MAJORITY = 175;
 export const START_MANDATES = 0;
 const SUBSTEPS = 10;
@@ -178,6 +180,7 @@ export class Game {
     this.cakeTimer = 0;
     this.vTargets.forEach((t) => { t.down = false; t.active = true; });
     this.vResetTimer = 0;
+    this.vDemands = false;
     this.sdTargets.forEach((t) => (t.lit = false));
     this.rightTargets.forEach((t) => (t.lit = false));
     this.kickback = true;
@@ -226,7 +229,8 @@ export class Game {
     if (this.mandates >= MAJORITY) this.formGovernment();
   }
 
-  baudin(text) { this.flash.baudin = this.time; this.baudinText = text; say(text, 'baudin'); }
+  baudin(text, who = 'baudin') { this.flash.baudin = this.time; this.leftWho = who; this.baudinText = text; say(text, who); }
+  magdalena(text) { this.baudin(text, 'magdalena'); }
 
   closeGates(sec = 7) { this.gateTimer = sec; this.flash.gate = this.time; this.gates.forEach((gt) => (gt.active = true)); }
 
@@ -317,8 +321,8 @@ export class Game {
     this.add(100, 10);
     this.bumperHits++;
     this.popup(c.x, c.y - 30, this.cakeTimer > 0 ? '200' : '100', '#ffe3ef');
-    if (this.bumperHits % 10 === 0) { this.addMandates(2); this.dmd.show('TÅRTBIT ' + this.bumperHits, '+2 MANDAT', 1.2); }
-    if (this.bumperHits === 25) this.startCake();
+    if (this.cakeTimer <= 0 && this.bumperHits >= CAKE_HITS) { this.bumperHits = 0; this.startCake(); }
+    else if (this.cakeTimer <= 0 && this.bumperHits % 5 === 0) this.dmd.show('TÅRTBIT ' + this.bumperHits + '/' + CAKE_HITS, 'BAUDIN RINGER KONDITORIET', 1.2);
   }
 
   startCake() {
@@ -328,7 +332,9 @@ export class Game {
     this.add(10000, 1000);
     this.dmd.show('TÅRTKALAS!', 'FIRA FÖR TIDIGT! DUBBLA POÄNG', 3, { prio: 3, flash: true });
     this.dmd.show('BAUDIN:', 'BESTÄLL TÅRTAN, VI HAR VUNNIT!', 3, { prio: 2 });
-    this.baudin('BESTÄLL TÅRTAN!');
+    this.dmd.show('FÖR TIDIGT FIRAT', 'VÄNSTERSIDAN -' + CAKE_PENALTY + ' MANDAT', 2.4, { prio: 2 });
+    this.mandates = Math.max(0, this.mandates - CAKE_PENALTY);
+    this.baudin('BESTÄLL TÅRTAN, VI HAR VUNNIT!');
   }
 
   onSling(s) {
@@ -382,6 +388,7 @@ export class Game {
     const t = this.vTargets[i];
     if (t.down || speed < 70 || this.tilted) return;
     t.down = true; t.active = false;
+    if (this.vDemands) { this.vDemands = false; this.vMinisterDemand(); }
     this.flash['v' + i] = this.time;
     if (!playSample('vansterpartiet')) sfx.rockets(); else sfx.drop();
     this.add(750, 100);
@@ -395,6 +402,7 @@ export class Game {
       this.dmd.show('BAUDIN REDO', 'KICKBACK TÄND', 1.8);
       this.baudin('KICKBACKEN ÄR TÄND!');
       this.vResetTimer = 1.5;
+      this.vDemands = true; // nästa träff på V: de kräver ministerposter
     } else {
       this.dmd.show('VÄNSTERPARTIET', 'RAKETSÅNGEN IGEN!', 1.6, { prio: 2 });
     }
@@ -461,6 +469,19 @@ export class Game {
     }
   }
 
+  // V kräver ministerposter: C lämnar och går till högersidan
+  vMinisterDemand() {
+    sfx.betray();
+    const lost = this.cState === 1 ? 24 : 0;
+    this.mandates = Math.max(0, this.mandates - 6 - lost);
+    this.addRight(24);
+    this.cState = 0;
+    this.dmd.show('V KRÄVER', 'MINISTERPOSTER!', 1.8, { prio: 4, flash: true });
+    this.dmd.show('C BYTER SIDA', 'VÄNSTERSIDAN -' + (6 + lost) + '  HÖGER +24', 2.2, { prio: 3 });
+    this.magdalena('INGA MINISTERPOSTER TILL V!');
+    setTimeout(() => this.rightSpeaker('thand-ringqvist', 'DÅ GÅR VI TILL HÖGER!'), 2300);
+  }
+
   captureHole(b) {
     b.captured = 1.8;
     b.x = this.hole.x; b.y = this.hole.y; b.vx = 0; b.vy = 0;
@@ -471,6 +492,7 @@ export class Game {
     if (this.cState === 0) {
       this.dmd.show('CENTERN LOVAR', 'STÖD! +24 MANDAT', 1.7, { prio: 3 });
       this.addMandates(24);
+      this.magdalena('TACK CENTERN!');
     } else {
       this.dmd.show('SVEKET!', 'C GÅR TILL HÖGER: 24 MANDAT', 1.7, { prio: 3, flash: true });
       sfx.betray();
@@ -489,6 +511,7 @@ export class Game {
     this.add(100000, 10000);
     this.dmd.show('REGERINGEN', 'ANDERSSON ÄR KLAR!', 3, { prio: 5, flash: true });
     this.dmd.show('STATSMINISTER', 'MAGDALENA ANDERSSON', 2.5, { prio: 4 });
+    setTimeout(() => this.magdalena('NU BILDAR VI REGERING!'), 3600);
     if (!this.gotExtraThisGame) {
       this.gotExtraThisGame = true;
       this.extraBalls++;
