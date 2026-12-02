@@ -266,6 +266,16 @@ export class Renderer {
     // stolpar
     for (const p of g.posts) { c.fillStyle = '#ff2d4a'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
 
+    // räddningsgrindar (fälls in efter Baudins räddning)
+    for (const gt of g.gates) {
+      if (!gt.active) continue;
+      const e = t - (g.flash.gate || 0), k = Math.min(1, e / 0.2);
+      const ex = gt.ax + (gt.bx - gt.ax) * k, ey = gt.ay + (gt.by - gt.ay) * k;
+      c.strokeStyle = g.gateTimer < 2 && !blink(6) ? '#7a0a18' : '#ff2d4a'; c.lineWidth = 8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(gt.ax, gt.ay); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(gt.ax - 1, gt.ay - 1); c.lineTo(ex - 1, ey - 1); c.stroke();
+    }
     this.drawRamp(c, blink, recent);
     this.drawLoop(c, blink, recent);
     this.drawRightTargets(c, blink, recent);
@@ -357,12 +367,9 @@ export class Renderer {
       const e = t - g.flash.right;
       const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
       const p = POLITICIANS[g.rightWho] || POLITICIANS.kristersson;
-      const img = this.img[g.rightWho];
-      const h = 200, w = img ? h * img.width / img.height : 120;
-      const x = TW - 35 - slide * (w + 10) + w, y = 660;
-      if (img) c.drawImage(img, x - w, y - h, w, h);
-      else badge(c, x - w / 2, y - 70, 52, p);
-      if (slide > 0.9) speechLeft(c, x - w + 8, y - h + (img ? 10 : 60), g.rightText || '');
+      const r = 42, x = 375, y = -70 + slide * 140;
+      badge(c, x, y, r, p, this.img[g.rightWho]);
+      if (slide > 0.9) speechLeft(c, x - r - 8, y + 28, g.rightText || '');
     }
     // Regeringen Kristersson: alla fyra partiledare
     if (g.flash.rightGov !== undefined && t - g.flash.rightGov < 3.5) {
@@ -370,9 +377,7 @@ export class Renderer {
       c.fillStyle = `rgba(0,10,40,${0.6 * k})`; c.fillRect(20, 250, 405, 420);
       ['kristersson', 'busch', 'mohamsson', 'thand-ringqvist'].forEach((key, i) => {
         const x = 75 + i * 98, y = 450;
-        const img = this.img[key];
-        if (img) { const h = 150 * k, w = h * img.width / img.height; c.drawImage(img, x - w / 2, y + 60 - h, w, h); }
-        else badge(c, x, y, 38 * k, POLITICIANS[key]);
+        badge(c, x, y, 38 * k, POLITICIANS[key], this.img[key]);
       });
       c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#7fb0ff';
       c.strokeText('REGERINGEN KRISTERSSON', 222.5, 560); c.fillText('REGERINGEN KRISTERSSON', 222.5, 560);
@@ -384,10 +389,13 @@ export class Renderer {
     if (this.img.bBody && !govShowing && g.flash.baudin !== undefined && t - g.flash.baudin < 2.4) {
       const e = t - g.flash.baudin;
       const slide = e < 0.3 ? e / 0.3 : e > 2.0 ? Math.max(0, (2.4 - e) / 0.4) : 1;
-      const h = 210, w = h * this.img.bBody.width / this.img.bBody.height;
-      const x = -w + slide * (w + 10), y = 660;
-      c.drawImage(this.img.bBody, x, y - h, w, h);
-      if (slide > 0.9) speech(c, x + w - 10, y - h + 10, g.baudinText || 'BAUDIN HÄR!');
+      const h = 160, w = h * this.img.bBody.width / this.img.bBody.height;
+      const x = 30, y = -h + slide * (h + 25);
+      c.save(); c.beginPath(); c.rect(20, 0, TW, TH); c.clip();
+      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14;
+      c.drawImage(this.img.bBody, x, y, w, h);
+      c.restore();
+      if (slide > 0.9) speech(c, x + w - 14, y + 30, g.baudinText || 'BAUDIN HÄR!');
     }
     if (g.tilted && blink(2)) {
       c.font = 'bold 72px Arial'; c.fillStyle = 'rgba(255,220,0,0.85)';
@@ -419,24 +427,8 @@ Renderer.prototype.drawRightTargets = function (c, blink, recent) {
 };
 
 Renderer.prototype.drawLoop = function (c, blink, recent) {
-  const g = this.game, r = g.loop, p = r.path;
-  c.save(); c.translate(6, 8);
-  c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 26; c.lineJoin = 'round'; c.lineCap = 'round';
-  c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
-  c.restore();
-  c.strokeStyle = recent('loop', 0.5) ? 'rgba(255,230,150,0.45)' : 'rgba(40,80,200,0.18)'; c.lineWidth = 26;
-  c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
-  for (const side of [-12, 12]) {
-    c.strokeStyle = COL.gold; c.lineWidth = 2.2;
-    c.beginPath();
-    for (let i = 0; i < p.length; i++) {
-      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const x = p[i][0] - (b[1] - a[1]) / len * side, y = p[i][1] + (b[0] - a[0]) / len * side;
-      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
-    }
-    c.stroke();
-  }
+  const g = this.game, r = g.loop;
+  drawTube(c, r.path, { tint: recent('loop', 0.5) ? 'rgba(255,230,150,0.5)' : 'rgba(60,100,220,0.28)', rail: ['#7a5a12', '#ffe08a'], width: 26 });
   // champagneglas i loopen
   c.save(); c.translate(352, 292);
   c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,215,120,0.85)';
@@ -455,28 +447,7 @@ Renderer.prototype.drawLoop = function (c, blink, recent) {
 
 Renderer.prototype.drawRamp = function (c, blink, recent) {
   const g = this.game, r = g.ramp, p = r.path;
-  const line = (w, col) => {
-    c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(p[0][0], p[0][1]);
-    for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]);
-    c.stroke();
-  };
-  // skugga, bana och räcken
-  c.save(); c.translate(6, 8); line(28, 'rgba(0,0,0,0.12)'); c.restore();
-  line(28, recent('ramp', 0.5) ? 'rgba(255,220,120,0.35)' : 'rgba(255,255,255,0.13)');
-  // två räcken längs banans kanter
-  for (const side of [-13, 13]) {
-    c.strokeStyle = 'rgba(235,240,255,0.9)'; c.lineWidth = 2.5;
-    c.beginPath();
-    for (let i = 0; i < p.length; i++) {
-      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
-      const x = p[i][0] + nx * side, y = p[i][1] + ny * side;
-      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
-    }
-    c.stroke();
-  }
+  drawTube(c, p, { tint: recent('ramp', 0.5) ? 'rgba(255,220,120,0.5)' : 'rgba(255,255,255,0.2)', rail: ['#5a5f6a', '#f4f6fb'], width: 28 });
   // mynning
   const m = r.mouth;
   c.fillStyle = 'rgba(255,255,255,0.85)';
@@ -504,6 +475,47 @@ Renderer.prototype.drawRamp = function (c, blink, recent) {
 };
 
 // ---------- Hjälpfunktioner för ritning ----------
+// Upphöjd bana i "3D": skugga på bordet, stolpar, genomskinlig plastbotten, metallräcken med glans.
+function drawTube(c, p, o) {
+  const w = o.width, half = w / 2;
+  const path = (dx = 0, dy = 0, side = 0) => {
+    c.beginPath();
+    for (let i = 0; i < p.length; i++) {
+      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const x = p[i][0] - (b[1] - a[1]) / len * side + dx, y = p[i][1] + (b[0] - a[0]) / len * side + dy;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+  };
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // mjuk skugga som faller ned till höger (banan ligger högt)
+  for (const [k, a] of [[14, 0.06], [10, 0.08], [7, 0.1]]) { c.strokeStyle = `rgba(0,0,0,${a})`; c.lineWidth = w + k; path(9, 13); c.stroke(); }
+  // stolpar ned till bordet
+  let acc = 0;
+  for (let i = 1; i < p.length; i++) {
+    acc += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (acc > 75) {
+      acc = 0;
+      const [x, y] = p[i];
+      c.strokeStyle = '#3a3d44'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 9, y + 13); c.lineTo(x, y); c.stroke();
+      c.strokeStyle = '#9aa0ab'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 8, y + 13); c.lineTo(x - 1, y); c.stroke();
+    }
+  }
+  // plastbotten
+  c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = w; path(); c.stroke();
+  c.strokeStyle = o.tint; c.lineWidth = w - 8; path(); c.stroke();
+  // reflex mitt i banan
+  c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; path(-2, -2, -half * 0.35); c.stroke();
+  // räcken: mörk undersida + ljus ovansida
+  for (const side of [-half + 1, half - 1]) {
+    c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 5; path(1.5, 2, side); c.stroke();
+    c.strokeStyle = o.rail[0]; c.lineWidth = 4; path(0, 0, side); c.stroke();
+    c.strokeStyle = o.rail[1]; c.lineWidth = 1.6; path(-0.8, -0.8, side); c.stroke();
+  }
+  c.restore();
+}
+
 const POLITICIANS = {
   kristersson: { name: 'KRISTERSSON', party: 'M', color: '#1b49dd' },
   busch: { name: 'BUSCH', party: 'KD', color: '#005ea1' },
@@ -512,15 +524,27 @@ const POLITICIANS = {
   westerberg: { name: 'WESTERBERG', party: 'SD', color: '#1f5fa8' },
 };
 
-function badge(c, x, y, r, p) {
-  if (r <= 1) return;
+function badge(c, x, y, r, p, img) {
+  if (r < 6) return;
   c.save();
   c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 10;
   c.fillStyle = COL.gold; c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.fill();
   c.shadowBlur = 0;
   c.fillStyle = p.color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#fff'; c.font = `bold ${Math.round(r * 0.8)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(p.party, x, y + 1);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (img) {
+    c.save(); c.beginPath(); c.arc(x, y, r - 2.5, 0, Math.PI * 2); c.clip();
+    c.drawImage(img, x - r + 2.5, y - r + 2.5, (r - 2.5) * 2, (r - 2.5) * 2);
+    c.restore();
+    // partimärke i hörnet
+    const pr = Math.max(7, r * 0.3), px = x + r * 0.72, py = y + r * 0.72;
+    c.fillStyle = p.color; c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = COL.gold; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#fff'; c.font = `bold ${Math.round(pr * 0.9)}px Georgia, serif`; c.fillText(p.party, px, py + 1);
+  } else {
+    c.fillStyle = '#fff'; c.font = `bold ${Math.round(r * 0.8)}px Georgia, serif`;
+    c.fillText(p.party, x, y + 1);
+  }
   c.font = `bold ${Math.max(8, Math.round(r * 0.28))}px Arial`;
   c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
   c.strokeText(p.name, x, y + r + 12); c.fillText(p.name, x, y + r + 12);

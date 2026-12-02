@@ -4,7 +4,7 @@ import {
   collideSeg, collideCircle, collideFlipper, collideBalls, integrate,
 } from './physics.js';
 import { Dmd } from './dmd.js';
-import { sfx, playSample, music } from './audio.js';
+import { sfx, playSample, music, say } from './audio.js';
 
 export const TW = 480, TH = 900;           // bordets storlek i världsenheter
 export const LANE_X = 425;                  // skjutarbanans innervägg
@@ -53,6 +53,13 @@ export class Game {
     // Halva blockerare ovanför utbanorna ("Magdalenas skydd")
     W(seg(20, 562, 40, 600, { r: 4, e: 0.45, tag: 'blocker' }));
     W(seg(mirror(20), 562, mirror(40), 600, { r: 4, e: 0.45, tag: 'blocker' }));
+    // Räddningsgrindar som fälls in tillfälligt efter Baudins räddning (släpper igenom bollen underifrån)
+    this.gates = [
+      seg(40, 600, 55, 626, { r: 4, e: 0.45, oneWay: [0.5, -1], tag: 'gate', draw: false }),
+      seg(mirror(40), 600, mirror(55), 626, { r: 4, e: 0.45, oneWay: [-0.5, -1], tag: 'gate', draw: false }),
+    ];
+    this.gates.forEach((gt) => (gt.active = false));
+    W(this.gates);
     // Slangbellor
     const slingHit = (b, sp, kicked, s) => { if (kicked) this.onSling(s); };
     this.slings = [
@@ -117,12 +124,12 @@ export class Game {
       for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       return { id, mouth, path: pts, lens, len: lens[lens.length - 1], speed };
     };
-    this.ramp = ride('ramp', { x0: 130, x1: 172, y0: 366, y1: 398 }, path, 620);
+    this.ramp = ride('ramp', { x0: 130, x1: 172, y0: 366, y1: 398 }, smooth(path, 8), 620);
     // Stureplansloopen på höger sida: upp, en hel loop och ned till höger inbana
     const loop = [[294, 382], [296, 345], [305, 318], [322, 296]];
     for (let i = 0; i <= 40; i++) { const a = Math.PI + (Math.PI * 2 * i) / 40; loop.push([352 + Math.cos(a) * 30, 292 + Math.sin(a) * 30]); }
     loop.push([340, 262], [365, 244], [398, 252], [409, 300], [409, 450], [403, 530], [389, 590], [377, 630], [373, 655]);
-    this.loop = ride('loop', { x0: 273, x1: 315, y0: 366, y1: 398 }, loop, 560);
+    this.loop = ride('loop', { x0: 273, x1: 315, y0: 366, y1: 398 }, smooth(loop, 4), 560);
     this.rides = [this.ramp, this.loop];
 
     // Högerblockets eleganta mål: M, KD och L (uppe till höger)
@@ -174,6 +181,8 @@ export class Game {
     this.sdTargets.forEach((t) => (t.lit = false));
     this.rightTargets.forEach((t) => (t.lit = false));
     this.kickback = true;
+    this.gateTimer = 0;
+    this.gates.forEach((gt) => (gt.active = false));
     this.tilt = 0;
     this.tilted = false;
     this.ballSave = 0;
@@ -217,10 +226,12 @@ export class Game {
     if (this.mandates >= MAJORITY) this.formGovernment();
   }
 
-  baudin(text) { this.flash.baudin = this.time; this.baudinText = text; }
+  baudin(text) { this.flash.baudin = this.time; this.baudinText = text; say(text, 'baudin'); }
+
+  closeGates(sec = 7) { this.gateTimer = sec; this.flash.gate = this.time; this.gates.forEach((gt) => (gt.active = true)); }
 
   // En högerpolitiker glider in från höger med pratbubbla
-  rightSpeaker(who, text) { this.flash.right = this.time; this.rightWho = who; this.rightText = text; sfx.politician(who); }
+  rightSpeaker(who, text) { this.flash.right = this.time; this.rightWho = who; this.rightText = text; sfx.politician(who); say(text, who); }
 
   addRight(n) {
     if (this.tilted || this.state !== 'playing') return;
@@ -361,6 +372,7 @@ export class Game {
       this.flash.kickback = this.time;
       this.dmd.show('BAUDIN RÄDDAR!', 'BOLLEN TILLBAKA IN', 2, { prio: 3 });
       this.baudin('JAG RÄDDAR BOLLEN!');
+      this.closeGates();
       return;
     }
     this.add(1000, 0);
@@ -588,6 +600,7 @@ export class Game {
       if (this.cakeTimer <= 0) { this.bumperHits = 0; this.dmd.show('TÅRTAN ÄR SLUT', 'VALRESULTATET DRÖJER...', 2.2); }
     }
     if (this.ballSave > 0) this.ballSave -= dt;
+    if (this.gateTimer > 0) { this.gateTimer -= dt; if (this.gateTimer <= 0) this.gates.forEach((gt) => (gt.active = false)); }
     if (this.vResetTimer > 0) {
       this.vResetTimer -= dt;
       if (this.vResetTimer <= 0) this.vTargets.forEach((t) => { t.down = false; t.active = true; });
@@ -704,6 +717,7 @@ export class Game {
       this.pendingLaunch++;
       this.dmd.show('BOLLEN RÄDDAD', 'BAUDIN FIXAR DET', 1.8, { prio: 3 });
       this.baudin('LUGN, JAG FIXAR DET!');
+      this.closeGates();
       return;
     }
     if (this.balls.length > 0 || this.pendingLaunch > 0) {
@@ -776,3 +790,18 @@ export function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(
 
 function loadHigh() { try { return parseInt(localStorage.getItem('tartflippern-high') || '0', 10) || 0; } catch { return 0; } }
 function saveHigh(v) { try { localStorage.setItem('tartflippern-high', String(v)); } catch { /* ignorera */ } }
+
+// Catmull-Rom-utjämning av en bana så att kurvorna blir mjuka
+function smooth(pts, n) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}

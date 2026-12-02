@@ -7,7 +7,7 @@ Bilder som spelet använder:
 - `S logga - Liggande Negativ.svg`: loggan på startskärmen och på bordets förkläde
 - `sossetarta.webp`: originalbild på tårtan; `sossetarta-rund.png` är ett runt utsnitt som används på bumprarna och vid tårtkalas
 
-Valfria porträtt för högersidan (frilagda PNG, helst med genomskinlig bakgrund). Saknas en fil ritas ett partimärke:
+Porträtt för högersidan: runda ansiktsutsnitt gjorda från originalfotona i mappen. Saknas en fil ritas ett partimärke:
 
 - `kristersson.png` (M), `busch.png` (KD), `mohamsson.png` (L), `thand-ringqvist.png` (C)
 - `westerberg.png` (SD): visas i SD-bumpern

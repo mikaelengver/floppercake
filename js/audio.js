@@ -194,3 +194,35 @@ export const music = {
     if (musicSrc) { try { musicSrc.stop(); } catch { /* redan stoppad */ } musicSrc = null; }
   },
 };
+
+// ---------- Upplästa repliker (webbläsarens talsyntes, svensk röst om den finns) ----------
+// Varje person får en egen tonhöjd och takt; det är en vanlig syntetröst, ingen imitation.
+const VOICE_STYLE = {
+  baudin: { pitch: 0.8, rate: 1.1 },
+  kristersson: { pitch: 0.7, rate: 0.95 },
+  busch: { pitch: 1.3, rate: 1.05 },
+  mohamsson: { pitch: 1.15, rate: 0.9 },
+  'thand-ringqvist': { pitch: 1.2, rate: 1.15 },
+  westerberg: { pitch: 1.4, rate: 1.1 },
+};
+let svVoices = null;
+function pickVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  const all = speechSynthesis.getVoices();
+  const sv = all.filter((v) => /^sv/i.test(v.lang));
+  return sv.length ? sv : [];
+}
+export function say(text, who) {
+  if (audio.muted || !('speechSynthesis' in window)) return;
+  if (!svVoices || !svVoices.length) svVoices = pickVoices();
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/\d+\/\d+/, ''));
+    u.lang = 'sv-SE';
+    const st = VOICE_STYLE[who] || { pitch: 1, rate: 1 };
+    u.pitch = st.pitch; u.rate = st.rate; u.volume = 0.9;
+    if (svVoices.length) u.voice = svVoices[Math.abs(hash(who)) % svVoices.length];
+    speechSynthesis.speak(u);
+  } catch { /* talsyntes saknas */ }
+}
+function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }
