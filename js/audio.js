@@ -17,6 +17,9 @@ export function initAudio() {
   musicGain.gain.value = audio.musicOn ? 0.32 : 0;
   musicGain.connect(master);
   unlockSpeech();
+  // iPhone: spela ljud även när ringknappen står på tyst (Safari 16.4+)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* stöds inte */ }
+  loadVoiceLines();
   // Egna ljudklipp (valfria): lägg filerna i sounds/ så används de i stället för syntljuden.
   for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
 }
@@ -37,6 +40,37 @@ async function loadSample(name) {
       return;
     } catch { /* filen finns inte eller går inte att avkoda */ }
   }
+}
+
+// ---------- Förinspelade repliker (sounds/repliker, skapade med tools/repliker.py) ----------
+const voiceLines = {};
+let voiceSrc = null, voiceGain = null;
+async function loadVoiceLines() {
+  try {
+    const keys = await (await fetch('sounds/repliker/index.json')).json();
+    await Promise.all(keys.map(async (k) => {
+      try {
+        const r = await fetch(`sounds/repliker/${encodeURIComponent(k)}.mp3`);
+        if (r.ok) voiceLines[k] = await ctx.decodeAudioData(await r.arrayBuffer());
+      } catch { /* hoppa över */ }
+    }));
+  } catch { /* inga förinspelade repliker */ }
+}
+function lineKey(who, text) {
+  const t = text.toLowerCase().replace(/\d+\/\d+/g, '')
+    .replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/é/g, 'e');
+  return who + '_' + t.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function playVoiceLine(who, text) {
+  const buf = voiceLines[lineKey(who, text)];
+  if (!ctx || !buf) return false;
+  if (voiceSrc) { try { voiceSrc.stop(); } catch { /* redan slut */ } }
+  if (!voiceGain) { voiceGain = ctx.createGain(); voiceGain.gain.value = 2.4; voiceGain.connect(master); }
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voiceGain); s.start();
+  voiceSrc = s;
+  duckMusic(true);
+  s.onended = () => { if (voiceSrc === s) { voiceSrc = null; duckMusic(false); } };
+  return true;
 }
 
 // Spelar ett eget ljudklipp om det finns. Returnerar false om det saknas.
@@ -236,7 +270,9 @@ function duckMusic(on) {
   musicGain.gain.setTargetAtTime(on ? 0.1 : 0.32, ctx.currentTime, 0.15);
 }
 export function say(text, who) {
-  if (audio.muted || !('speechSynthesis' in window)) return;
+  if (audio.muted) return;
+  if (playVoiceLine(who, text)) return;
+  if (!('speechSynthesis' in window)) return;
   if (!voices) voices = pickVoices();
   try {
     const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/\d+\/\d+/, ''));
