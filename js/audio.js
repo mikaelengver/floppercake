@@ -6,7 +6,13 @@ const samples = {};
 const playing = {};
 
 export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); unlockSpeech(); return; }
+  // iPhone: spela ljud även när ringknappen står på tyst (Safari 16.4+). Måste sättas före AudioContext.
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* stöds inte */ }
+  if (ctx) {
+    // iOS kan lämna ljudet i läget "suspended" eller "interrupted": väck det vid varje tryck
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    return;
+  }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
@@ -16,9 +22,9 @@ export function initAudio() {
   musicGain = ctx.createGain();
   musicGain.gain.value = audio.musicOn ? 0.32 : 0;
   musicGain.connect(master);
-  unlockSpeech();
-  // iPhone: spela ljud även när ringknappen står på tyst (Safari 16.4+)
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* stöds inte */ }
+  // äldre iOS: ett tyst ljud inne i knapptrycket låser upp WebAudio
+  try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch { /* ok */ }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   loadVoiceLines();
   // Egna ljudklipp (valfria): lägg filerna i sounds/ så används de i stället för syntljuden.
   for (const name of ['vansterpartiet', 'centerpartiet', 'internationalen']) loadSample(name);
@@ -272,7 +278,9 @@ function duckMusic(on) {
 export function say(text, who) {
   if (audio.muted) return;
   if (playVoiceLine(who, text)) return;
-  if (!('speechSynthesis' in window)) return;
+  // iPhone/iPad: webbläsarens talsyntes kan stänga av spelets övriga ljud, så den används inte där
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (iOS || !('speechSynthesis' in window)) return;
   if (!voices) voices = pickVoices();
   try {
     const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/\d+\/\d+/, ''));

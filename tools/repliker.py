@@ -27,13 +27,13 @@ SPOKEN = {
 }
 # modell, tonhöjd (1 = oförändrad), bevara formanter, talhastighet (length scale, >1 = långsammare)
 STYLE = {
-  'baudin':          ('nst', 0.80, False, 1.08),   # supermörk
-  'kristersson':     ('nst', 1.06, True, 0.84),
-  'magdalena':       ('alma', 0.93, True, 1.00),
-  'busch':           ('alma', 1.16, True, 0.95),
-  'mohamsson':       ('alma', 1.12, True, 1.05),
+  'baudin':          ('nst', 0.80, False, 0.94),   # supermörk
+  'kristersson':     ('nst', 1.06, True, 0.76),
+  'magdalena':       ('alma', 0.84, True, 0.88),
+  'busch':           ('alma', 1.16, True, 0.84),
+  'mohamsson':       ('alma', 1.12, True, 0.92),
   'thand-ringqvist': ('alma', 1.20, True, 0.92),
-  'westerberg':      ('alma', 1.24, True, 0.97),
+  'westerberg':      ('alma', 1.24, True, 0.85),
 }
 def slug(who, text):
   t = re.sub(r'\d+/\d+', '', text.lower())
